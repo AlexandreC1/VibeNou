@@ -1,0 +1,74 @@
+name: Keep Supabase Alive
+on:
+  schedule:
+    - cron: '17 6,18 * * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - name: Check secrets are set
+        run: |
+          if [ -z "$SUPABASE_URL" ]; then
+            echo "::error::SUPABASE_URL secret is missing or empty"
+            exit 1
+          fi
+          if [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::SUPABASE_ANON_KEY secret is missing or empty"
+            exit 1
+          fi
+          echo "Secrets are present, proceeding to ping."
+
+      - name: Ping Supabase
+        run: |
+          supabase_url="${SUPABASE_URL%/}"
+
+          query_supabase() {
+            local code
+            if code=$(curl --silent --show-error --location \
+              --connect-timeout 15 \
+              --max-time 45 \
+              --output /tmp/body.txt \
+              --write-out "%{http_code}" \
+              -X POST "$supabase_url/storage/v1/object/list/vibenou-profiles" \
+              -H "apikey: $SUPABASE_ANON_KEY" \
+              -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+              -H "Content-Type: application/json" \
+              -d '{"prefix":"","limit":1}'); then
+              echo "$code"
+            else
+              : > /tmp/body.txt
+              echo 000
+            fi
+          }
+
+          alive=false
+          for attempt in 1 2 3 4 5; do
+            response=$(query_supabase)
+            echo "Attempt $attempt response code: $response"
+            if [[ "$response" =~ ^[23][0-9][0-9]$ ]]; then
+              alive=true
+              break
+            fi
+            echo "Response body:"
+            if [ -s /tmp/body.txt ]; then
+              cat /tmp/body.txt
+            fi
+            if [ "$attempt" -lt 5 ]; then
+              sleep 30
+            fi
+          done
+
+          if [ "$alive" != true ]; then
+            echo "::error::Ping failed after 5 attempts. The project may be paused: resume it in the Supabase dashboard."
+            exit 1
+          fi
+
+          for extra in 1 2; do
+            sleep 20
+            echo "Extra query $extra response code: $(query_supabase)"
+          done
+          echo "Supabase project is alive"
