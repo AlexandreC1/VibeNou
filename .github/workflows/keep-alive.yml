@@ -7,20 +7,36 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     env:
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      SECRET_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SECRET_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
     steps:
-      - name: Check secrets are set
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: lib/utils/supabase_config.dart
+          sparse-checkout-cone-mode: false
+
+      - name: Load Supabase settings
         run: |
+          config=lib/utils/supabase_config.dart
+          SUPABASE_URL="$SECRET_SUPABASE_URL"
+          SUPABASE_ANON_KEY="$SECRET_SUPABASE_ANON_KEY"
           if [ -z "$SUPABASE_URL" ]; then
-            echo "::error::SUPABASE_URL secret is missing or empty"
+            SUPABASE_URL=$(sed -n "s/.*supabaseUrl = '\(.*\)';.*/\1/p" "$config")
+          fi
+          if [ -z "$SUPABASE_ANON_KEY" ]; then
+            SUPABASE_ANON_KEY=$(sed -n "s/.*supabaseAnonKey = '\(.*\)';.*/\1/p" "$config")
+          fi
+          if [ -z "$SUPABASE_URL" ]; then
+            echo "::error::Supabase URL not found in secrets or $config"
             exit 1
           fi
           if [ -z "$SUPABASE_ANON_KEY" ]; then
-            echo "::error::SUPABASE_ANON_KEY secret is missing or empty"
+            echo "::error::Supabase anon key not found in secrets or $config"
             exit 1
           fi
-          echo "Secrets are present, proceeding to ping."
+          echo "::add-mask::$SUPABASE_ANON_KEY"
+          echo "SUPABASE_URL=$SUPABASE_URL" >> "$GITHUB_ENV"
+          echo "SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY" >> "$GITHUB_ENV"
 
       - name: Ping Supabase
         run: |
