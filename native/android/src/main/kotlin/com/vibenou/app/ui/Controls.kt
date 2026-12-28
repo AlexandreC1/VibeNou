@@ -177,10 +177,10 @@ fun Field(
     actions: KeyboardActions = KeyboardActions.Default,
     transform: VisualTransformation = VisualTransformation.None,
     note: String? = null,
+    focus: FocusRequester = remember { FocusRequester() },
     trailing: @Composable (() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val focus = remember { FocusRequester() }
     val edge = when {
         wrong -> Tone.Alert
         focused -> Tone.Ink

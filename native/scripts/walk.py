@@ -568,7 +568,8 @@ def leave(ralph, nadia, spare):
     time.sleep(1)
     sh(f"input text {spare[1]}")
     time.sleep(0.8)
-    expect("Kòd la")
+    texts = [node.get("text") for node in nodes()]
+    same("the keyboard moves on to the code", ("•" * 9 in texts, spare[1] in texts), (True, True))
     shot("66-delete-ready")
     tap("Efase kont mwen", wait=5)
     expect("Kont ou efase.")

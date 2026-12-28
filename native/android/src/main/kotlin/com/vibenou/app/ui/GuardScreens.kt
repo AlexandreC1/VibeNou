@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -91,16 +92,23 @@ private fun Task(
 private fun Paragraph(text: String) = Words(text, Type.body(17), modifier = Modifier.padding(top = 10.dp))
 
 @Composable
-private fun PasswordField(value: String, label: String, wrong: Boolean, last: Boolean, onChange: (String) -> Unit, onGo: () -> Unit) {
+private fun PasswordField(
+    value: String,
+    label: String,
+    wrong: Boolean,
+    onChange: (String) -> Unit,
+    onGo: () -> Unit,
+    then: FocusRequester? = null,
+) {
     val copy = LocalCopy.current
     var shown by remember { mutableStateOf(false) }
     Field(
         value, label, onChange,
         wrong = wrong,
         keyboard = KeyboardOptions(
-            keyboardType = KeyboardType.Password, imeAction = if (last) ImeAction.Go else ImeAction.Next, autoCorrect = false,
+            keyboardType = KeyboardType.Password, imeAction = if (then == null) ImeAction.Go else ImeAction.Next, autoCorrect = false,
         ),
-        actions = if (last) KeyboardActions(onGo = { onGo() }) else KeyboardActions.Default,
+        actions = KeyboardActions(onGo = { onGo() }, onNext = { then?.requestFocus() }),
         transform = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
         trailing = {
             LinkAction(if (shown) copy.hide else copy.show, Modifier.padding(start = 10.dp)) { shown = !shown }
@@ -109,12 +117,20 @@ private fun PasswordField(value: String, label: String, wrong: Boolean, last: Bo
 }
 
 @Composable
-private fun CodeField(value: String, wrong: Boolean, onChange: (String) -> Unit, onGo: () -> Unit, spare: Boolean = true) {
+private fun CodeField(
+    value: String,
+    wrong: Boolean,
+    onChange: (String) -> Unit,
+    onGo: () -> Unit,
+    spare: Boolean = true,
+    focus: FocusRequester = remember { FocusRequester() },
+) {
     val copy = LocalCopy.current
     Field(
         value, copy.codeLabel, onChange,
         wrong = wrong,
         note = if (spare) copy.codeLost else null,
+        focus = focus,
         keyboard = KeyboardOptions(
             keyboardType = if (spare) KeyboardType.Ascii else KeyboardType.Number, imeAction = ImeAction.Go, autoCorrect = false,
         ),
@@ -178,7 +194,7 @@ fun StepScreen(
                 Paragraph(copy.stepExplain)
                 Paragraph(copy.stepNeeds)
                 Spacer(Modifier.height(22.dp))
-                PasswordField(state.password, copy.passwordAgain, state.notice == ProofNotice.WrongPassword, true, onPassword, onNext)
+                PasswordField(state.password, copy.passwordAgain, state.notice == ProofNotice.WrongPassword, onPassword, onNext)
             }
             StepPage.Key -> {
                 val key = state.key
@@ -233,6 +249,7 @@ fun LeaveScreen(
     onBack: () -> Unit,
 ) {
     val copy = LocalCopy.current
+    val code = remember { FocusRequester() }
     val ready = state.password.isNotEmpty() && (!state.withCode || state.code.isNotBlank())
     Task(
         email, copy.deleteTitle, "leave", state.notice, if (state.busy) copy.deleting else copy.deleteAccount,
@@ -242,10 +259,10 @@ fun LeaveScreen(
         Bullets(copy.deleteGoes, copy.deleteGoesList)
         Bullets(copy.deleteStays, if (onPhoneOnly) listOf(copy.deleteOnPhoneStays) else copy.deleteStaysList)
         Spacer(Modifier.height(24.dp))
-        PasswordField(state.password, copy.passwordAgain, state.notice == ProofNotice.WrongPassword, !state.withCode, onPassword, onErase)
+        PasswordField(state.password, copy.passwordAgain, state.notice == ProofNotice.WrongPassword, onPassword, onErase, code.takeIf { state.withCode })
         if (state.withCode) {
             Spacer(Modifier.height(18.dp))
-            CodeField(state.code, state.notice.aboutCode, onCode, onErase)
+            CodeField(state.code, state.notice.aboutCode, onCode, onErase, focus = code)
         }
     }
 }
