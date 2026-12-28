@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { envelope } from './knock.js'
+import { envelope } from './letter.js'
 import { answer, codeAt, match, newCodes, newSecret } from './step.js'
 
 const SECRET = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'

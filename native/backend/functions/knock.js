@@ -1,13 +1,8 @@
 import { getFirestore } from 'firebase-admin/firestore'
 import { getMessaging } from 'firebase-admin/messaging'
+import { envelope } from './letter.js'
 
 const GONE = ['messaging/registration-token-not-registered', 'messaging/invalid-registration-token']
-
-export const envelope = (token, to, from) => ({
-  token,
-  data: { to, chat: from },
-  android: { priority: 'high', ttl: 24 * 60 * 60 * 1000, collapseKey: 'messages' },
-})
 
 export async function knock(event) {
   const said = event.data?.data()
