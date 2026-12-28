@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -84,6 +85,8 @@ fun Root(model: MainViewModel) {
     val language by model.language.collectAsStateWithLifecycle()
     val inside by model.inside.collectAsStateWithLifecycle()
     val joining by model.joining.collectAsStateWithLifecycle()
+    val places = rememberSaveableStateHolder()
+    LaunchedEffect(inside) { if (!inside) places.removeState("inside") }
     val still = remember { !ValueAnimator.areAnimatorsEnabled() }
     var picking by rememberSaveable { mutableStateOf(false) }
     val look = remember(still) {
@@ -107,7 +110,7 @@ fun Root(model: MainViewModel) {
         Box(Modifier.fillMaxSize().background(Tone.Page)) {
             when {
                 joining -> Joining(model)
-                inside -> Inside(model) { picking = true }
+                inside -> places.SaveableStateProvider("inside") { Inside(model) { picking = true } }
                 else -> Door(model) { picking = true }
             }
             if (picking) {

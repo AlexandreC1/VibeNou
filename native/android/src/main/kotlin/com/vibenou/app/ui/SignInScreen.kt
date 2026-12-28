@@ -45,6 +45,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import com.vibenou.core.auth.SignInNotice
 import com.vibenou.core.auth.SignInState
@@ -70,7 +71,8 @@ fun SignInScreen(
     val typing = edges.keyboard > 0.dp
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Tone.Page)) {
-        val roomy = maxHeight >= 740.dp && !largeText()
+        val street = (maxHeight - edges.top - edges.bottom - 640.dp).coerceAtMost(maxHeight * 0.22f)
+        val roomy = street >= 96.dp && !largeText()
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                 .padding(bottom = maxOf(edges.bottom, edges.keyboard) + 16.dp),
@@ -93,7 +95,7 @@ fun SignInScreen(
                 if (roomy) {
                     Image(
                         LocalLook.current.street(), null,
-                        Modifier.padding(top = 10.dp).fillMaxWidth().height(this@BoxWithConstraints.maxHeight * 0.22f),
+                        Modifier.padding(top = 10.dp).fillMaxWidth().height(street),
                         contentScale = ContentScale.Crop,
                     )
                 }

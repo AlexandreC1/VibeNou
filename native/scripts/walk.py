@@ -370,6 +370,7 @@ def preview():
     shot("22-small-large-text-signin")
     swipe_up()
     swipe_up()
+    swipe_up()
     tap("Gade san kont", wait=3)
     expect("Ekri Nadège")
     expect("Pase")
