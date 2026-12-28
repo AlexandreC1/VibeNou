@@ -180,11 +180,14 @@ def ask(url):
 
 
 def answers(name):
-    type_in("Non ou", name)
-    type_in("Laj ou", "17")
-    type_in("Kote ou soti", "Okay")
-    type_in("Kote ou rete kounye a", "Miyami")
-    tap("Kontinye")
+    tap("Non ou")
+    for text in (name, "17", "Okay", "Miyami"):
+        sh(f"input text {text}")
+        time.sleep(0.6)
+        if text == "Miyami":
+            shot("31-typing")
+        sh("input keyevent 66")
+        time.sleep(0.8)
     expect("Fòk ou gen 18 an pou w sèvi ak VibeNou.")
     shot("31-too-young")
     tap("Laj ou")
