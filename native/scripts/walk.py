@@ -262,7 +262,7 @@ def lab():
     tap("Mwen konfime l", wait=4)
     expect("Ekri Ralph")
     expect("1 sou 1 jodi a")
-    expect("Nou tou de renmen danse", partial=True)
+    expect("Nou tou de renmen konpa ak danse")
     shot("40-real-person")
     people = call(f"{DATA}/users")[1]["documents"]
     nadia = [one["name"].rsplit("/", 1)[1] for one in people if one["fields"]["name"]["stringValue"] == "Nadia"][0]
