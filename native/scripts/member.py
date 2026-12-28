@@ -33,7 +33,10 @@ def fields(values):
 def call(url, body=None, token="owner", form=False):
     data = None if body is None else (body.encode() if form else json.dumps(body).encode())
     kind = "application/x-www-form-urlencoded" if form else "application/json"
-    request = urllib.request.Request(url, data, {"Authorization": f"Bearer {token}", "Content-Type": kind})
+    headers = {"Content-Type": kind}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(url, data, headers)
     try:
         with urllib.request.urlopen(request, timeout=20) as reply:
             return reply.status, json.loads(reply.read() or b"{}")
@@ -52,12 +55,12 @@ class Member:
         self.email = f"{name.lower()}@example.com"
         self.password = "lakay2026"
         accounts = f"{AUTH}/identitytoolkit.googleapis.com/v1/accounts"
-        made = call(f"{accounts}:signUp?key=lab", {"email": self.email, "password": self.password, "returnSecureToken": True})[1]
+        made = call(f"{accounts}:signUp?key=lab", {"email": self.email, "password": self.password, "returnSecureToken": True}, None)[1]
         self.id, self.token = made["localId"], made["idToken"]
-        call(f"{accounts}:sendOobCode?key=lab", {"requestType": "VERIFY_EMAIL", "idToken": self.token})
+        call(f"{accounts}:sendOobCode?key=lab", {"requestType": "VERIFY_EMAIL", "idToken": self.token}, None)
         confirm_newest(self.email)
         form = f"grant_type=refresh_token&refresh_token={made['refreshToken']}"
-        self.token = call(f"{AUTH}/securetoken.googleapis.com/v1/token?key=lab", form, form=True)[1]["id_token"]
+        self.token = call(f"{AUTH}/securetoken.googleapis.com/v1/token?key=lab", form, None, form=True)[1]["id_token"]
         likes = many([text(one) for one in interests])
         account = {
             "uid": text(self.id), "email": text(self.email), "name": text(name), "age": number(33), "bio": text(""),
