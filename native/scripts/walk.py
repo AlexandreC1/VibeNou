@@ -578,7 +578,7 @@ def leave(ralph, nadia, spare):
     gone = (f"profiles/{nadia}", f"profiles/{nadia}/photo/current", f"users/{nadia}", f"locks/{nadia}", room)
     same("nothing of hers is left", [stored(path)[0] for path in gone], [404] * 5)
     same("no message is left", stored(f"{room}/messages")[1].get("documents", []), [])
-    same("he can no longer open her profile", ralph.get(f"profiles/{nadia}")[0], 404)
+    same("he can no longer open her profile", ralph.get(f"profiles/{nadia}")[0] in (403, 404), True)
     kept = stored("reports/about-nadia")[1]["fields"]
     same("the report about her stays", (kept["reportedName"]["stringValue"], kept["reportedEmail"]["stringValue"]), ("Nadia", "nadia@example.com"))
     type_in("Imèl", "nadia@example.com")

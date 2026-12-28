@@ -24,6 +24,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -223,7 +224,7 @@ class JoinTest {
             MockEngine { request ->
                 sent = request.body.toByteArray().decodeToString()
                 assertEquals("Bearer fresh", request.headers["Authorization"])
-                respond("{}", HttpStatusCode.OK)
+                respond("{}", if (request.method == HttpMethod.Get) HttpStatusCode.NotFound else HttpStatusCode.OK)
             },
         )
         vault.kept = door.session

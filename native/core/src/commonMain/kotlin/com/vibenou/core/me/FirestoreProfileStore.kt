@@ -42,6 +42,7 @@ class FirestoreProfileStore(private val firestore: Firestore, private val langua
 
     override suspend fun save(userId: String, email: String, profile: MyProfile, photo: MyPhoto?, isNew: Boolean): Kept<Unit> =
         firestore.run {
+            val first = isNew && find("users/$userId", "createdAt") == null
             val account = buildMap {
                 put("name", text(profile.name))
                 put("age", number(profile.age ?: 0))
@@ -49,7 +50,7 @@ class FirestoreProfileStore(private val firestore: Firestore, private val langua
                 put("preferredGender", profile.seeking?.stored?.let { text(it) } ?: nothing)
                 put("interests", list(profile.interests.map { text(it.name) }))
                 put("preferredLanguage", text(language()))
-                if (isNew) {
+                if (first) {
                     put("uid", text(userId))
                     put("email", text(email))
                     put("bio", text(""))
@@ -72,8 +73,8 @@ class FirestoreProfileStore(private val firestore: Firestore, private val langua
                     add(
                         firestore.write(
                             "users/$userId", account,
-                            only = if (isNew) null else account.keys.toList(),
-                            now = if (isNew) listOf("createdAt", "lastActive") else listOf("lastActive"),
+                            only = if (first) null else account.keys.toList(),
+                            now = if (first) listOf("createdAt", "lastActive") else listOf("lastActive"),
                         ),
                     )
                     add(firestore.write("profiles/$userId", card, now = listOf("updatedAt")))
