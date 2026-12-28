@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import com.vibenou.core.people.Interest
 import com.vibenou.core.people.Moment
 import com.vibenou.core.people.Person
 import com.vibenou.core.people.PhotoChoice
@@ -131,7 +132,7 @@ private fun Top(person: Person?, page: Int, total: Int, onBack: () -> Unit) {
 @Composable
 fun Profile(
     person: Person,
-    mine: Set<String>,
+    mine: Set<Interest>,
     myPhoto: PhotoChoice,
     onAnswer: (PromptId) -> Unit,
     onHideMine: () -> Unit,
@@ -154,7 +155,7 @@ fun Profile(
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 20.dp)) {
                 Words(copy.age(person.name, person.age), Type.title(), modifier = Modifier.semantics { heading() })
                 Fact(Glyph.Place, copy.place(person.from, person.livesIn), Modifier.padding(top = 8.dp))
-                if (both.isNotEmpty()) Fact(Glyph.Heart, "${copy.bothLike} ${both.joinToString(", ")}", Modifier.padding(top = 6.dp))
+                if (both.isNotEmpty()) Fact(Glyph.Heart, copy.bothLike(both), Modifier.padding(top = 6.dp))
                 person.moments.forEach { moment ->
                     when (moment) {
                         is Moment.Words -> Said(moment) { onAnswer(moment.prompt) }

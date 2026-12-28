@@ -2,7 +2,6 @@ package com.vibenou.core.people
 
 class SampleTodayRepository : TodayRepository {
     override suspend fun today(): List<Person> = samplePeople
-    override suspend fun myInterests(): Set<String> = setOf("konpa", "kafe nwa", "lanmè", "liv")
 }
 
 class LocalNoteSender : NoteSender {
@@ -25,7 +24,7 @@ val samplePeople: List<Person> = listOf(
             Moment.Words(PromptId.MakesMeLaugh, "Manman m k ap fè vwa matant mwen nan telefòn."),
             Moment.Words(PromptId.MySunday, "Kafe nwa, radyo a ba, epi pèsonn pa rele m anvan dizè."),
         ),
-        interests = setOf("kafe nwa", "radyo", "danse"),
+        interests = setOf(Interest.Coffee, Interest.Radio, Interest.Dance),
         isSample = true,
     ),
     Person(
@@ -39,7 +38,7 @@ val samplePeople: List<Person> = listOf(
             Moment.Words(PromptId.MusicForever, "Yon bas konpa ki pran tan l. Mwen jwe chak vandredi, vin tande."),
             Moment.Words(PromptId.IfWeWentOut, "Nou kite machin nan, nou mache bò lanmè a, epi ou chwazi mizik la."),
         ),
-        interests = setOf("konpa", "lanmè", "bas"),
+        interests = setOf(Interest.Konpa, Interest.Sea),
         isSample = true,
     ),
     Person(
@@ -54,7 +53,7 @@ val samplePeople: List<Person> = listOf(
             Moment.Picture(PhotoRef.PortSalut),
             Moment.Words(PromptId.ComingHome, "M al wè grann mwen anvan m louvri malèt la."),
         ),
-        interests = setOf("lanmè", "vwayaj"),
+        interests = setOf(Interest.Sea, Interest.Travel),
         isSample = true,
     ),
     Person(
@@ -69,7 +68,7 @@ val samplePeople: List<Person> = listOf(
             Moment.Picture(PhotoRef.Moto),
             Moment.Words(PromptId.LookingFor, "Yon moun ki pale dousman, epi ki pa pè silans."),
         ),
-        interests = setOf("moto", "konpa"),
+        interests = setOf(Interest.Motorbikes, Interest.Konpa),
         isSample = true,
     ),
     Person(
@@ -83,7 +82,7 @@ val samplePeople: List<Person> = listOf(
             Moment.Words(PromptId.BeforeYouSeeMe, "Di m ki dènye liv ou te fini. Foto a ka tann."),
             Moment.Words(PromptId.MySunday, "Legliz, diri ak pwa, epi yon ti dòmi san alam."),
         ),
-        interests = setOf("liv", "kwizin"),
+        interests = setOf(Interest.Books, Interest.Cooking),
         isSample = true,
     ),
 )

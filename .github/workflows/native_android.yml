@@ -57,13 +57,14 @@ jobs:
           cache-read-only: false
 
       - name: Test and build
-        run: ./gradlew :core:jvmTest :core:compileKotlinIosArm64 :android:lintPreview :android:assemblePreview --continue
+        run: ./gradlew :core:jvmTest :core:compileKotlinIosArm64 :android:lintPreview :android:assemblePreview :android:assembleLab --continue
 
       - name: Collect
         if: always()
         run: |
           mkdir -p out
           cp android/build/outputs/apk/preview/*.apk out/vibenou-preview.apk || true
+          cp android/build/outputs/apk/lab/*.apk out/lab.apk || true
           cp android/build/reports/lint-results-preview.txt out/ || true
           ls -la out
 
@@ -71,19 +72,41 @@ jobs:
         if: always()
         with:
           name: apk
-          path: native/out
+          path: |
+            native/out
+            !native/out/lab.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lab
+          path: native/out/lab.apk
+          retention-days: 3
 
   walk:
     needs: build
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [preview, lab]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4
         with:
-          name: apk
+          name: ${{ matrix.mode == 'lab' && 'lab' || 'apk' }}
           path: out
+
+      - name: Start test server
+        if: matrix.mode == 'lab'
+        working-directory: native/backend
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow
+          nohup npx --yes firebase-tools@14 emulators:start --only auth,firestore --project demo-vibenou > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 90); do curl -s 127.0.0.1:9099 > /dev/null && curl -s 127.0.0.1:8080 > /dev/null && break; sleep 1; done
+          tail -5 "$RUNNER_TEMP/server.log"
+          curl -s 127.0.0.1:8080
 
       - name: Allow hardware acceleration
         run: |
@@ -111,10 +134,10 @@ jobs:
           sleep 15
 
       - name: Walk through the app
-        run: python3 native/scripts/walk.py out/vibenou-preview.apk shots
+        run: python3 native/scripts/walk.py ${{ matrix.mode }} out/${{ matrix.mode == 'lab' && 'lab' || 'vibenou-preview' }}.apk shots
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: shots
+          name: shots-${{ matrix.mode }}
           path: shots

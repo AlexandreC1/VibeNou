@@ -2,6 +2,7 @@ package com.vibenou.core.text
 
 import com.vibenou.core.auth.SignInNotice
 import com.vibenou.core.people.PromptId
+import com.vibenou.core.people.Interest
 import com.vibenou.core.people.PhotoChoice
 
 enum class Language(val code: String, val ownName: String) {
@@ -14,7 +15,7 @@ enum class Language(val code: String, val ownName: String) {
     }
 }
 
-interface Copy {
+interface Copy : JoinCopy {
     val meet: String
     val places: List<String>
     val discreet: String
@@ -27,7 +28,6 @@ interface Copy {
     val lookAround: String
     val forgot: String
     val sample: String
-    val bothLike: String
     val pass: String
     val write: String
     val answer: String
@@ -61,6 +61,8 @@ interface Copy {
     fun position(index: Int, total: Int): String
     fun prompt(id: PromptId): String
     fun notice(notice: SignInNotice): String
+    fun bothLike(shared: List<Interest>): String
+    fun interest(interest: Interest): String
     fun age(name: String, age: Int): String
     fun place(from: String, livesIn: String): String
     fun writeTo(name: String): String
@@ -76,9 +78,9 @@ fun copyFor(language: Language): Copy = when (language) {
     Language.English -> EnglishCopy
 }
 
-private object KreyolCopy : Copy {
-    override val meet = "Rankontre moun"
-    override val places = listOf("Jakmèl.", "Okap.", "Miyami.", "Monreyal.", "lakay.")
+private object KreyolCopy : Copy, JoinCopy by KreyolJoin {
+    override val meet = "Rankontre"
+    override val places = listOf("moun Jakmèl.", "moun Okap.", "moun Miyami.", "moun Monreyal.", "moun lakay.")
     override val discreet = "San tout moun pa konnen."
     override val passed = "Ou te pase"
     override val today = "Jodi a"
@@ -102,7 +104,25 @@ private object KreyolCopy : Copy {
     override val lookAround = "Gade san kont"
     override val forgot = "Ou bliye modpas ou?"
     override val sample = "Pwofil egzanp"
-    override val bothLike = "Nou tou de renmen"
+    override fun bothLike(shared: List<Interest>) = "Nou tou de renmen " + shared.joinToString(" ak ") { interest(it) }
+    override fun interest(interest: Interest) = when (interest) {
+        Interest.Konpa -> "konpa"
+        Interest.Coffee -> "kafe nwa"
+        Interest.Sea -> "lanmè"
+        Interest.Books -> "liv"
+        Interest.Radio -> "radyo"
+        Interest.Dance -> "danse"
+        Interest.Cooking -> "kwizin"
+        Interest.Football -> "foutbòl"
+        Interest.Church -> "legliz"
+        Interest.Travel -> "vwayaj"
+        Interest.Movies -> "fim"
+        Interest.Rara -> "rara"
+        Interest.Motorbikes -> "moto"
+        Interest.Fashion -> "mòd"
+        Interest.Tech -> "teknoloji"
+        Interest.Nature -> "lanati"
+    }
     override val pass = "Pase"
     override val write = "Ekri"
     override val answer = "Reponn sa a"
@@ -157,9 +177,9 @@ private object KreyolCopy : Copy {
     }
 }
 
-private object FrenchCopy : Copy {
-    override val meet = "Rencontrez des gens"
-    override val places = listOf("de Jacmel.", "du Cap.", "de Miami.", "de Montréal.", "de chez nous.")
+private object FrenchCopy : Copy, JoinCopy by FrenchJoin {
+    override val meet = "Rencontrez"
+    override val places = listOf("des gens de Jacmel.", "des gens du Cap.", "des gens de Miami.", "des gens de Montréal.", "des gens du pays.")
     override val discreet = "Sans que tout le monde le sache."
     override val passed = "Vous avez passé"
     override val today = "Aujourd’hui"
@@ -183,7 +203,25 @@ private object FrenchCopy : Copy {
     override val lookAround = "Regarder sans compte"
     override val forgot = "Mot de passe oublié ?"
     override val sample = "Profil d’exemple"
-    override val bothLike = "Vous aimez tous les deux"
+    override fun bothLike(shared: List<Interest>) = "Vous aimez tous les deux " + shared.joinToString(" et ") { interest(it) }
+    override fun interest(interest: Interest) = when (interest) {
+        Interest.Konpa -> "le konpa"
+        Interest.Coffee -> "le café noir"
+        Interest.Sea -> "la mer"
+        Interest.Books -> "les livres"
+        Interest.Radio -> "la radio"
+        Interest.Dance -> "la danse"
+        Interest.Cooking -> "la cuisine"
+        Interest.Football -> "le football"
+        Interest.Church -> "l’église"
+        Interest.Travel -> "les voyages"
+        Interest.Movies -> "le cinéma"
+        Interest.Rara -> "le rara"
+        Interest.Motorbikes -> "les motos"
+        Interest.Fashion -> "la mode"
+        Interest.Tech -> "la technologie"
+        Interest.Nature -> "la nature"
+    }
     override val pass = "Passer"
     override val write = "Écrire à"
     override val answer = "Répondre à ça"
@@ -238,9 +276,9 @@ private object FrenchCopy : Copy {
     }
 }
 
-private object EnglishCopy : Copy {
-    override val meet = "Meet people from"
-    override val places = listOf("Jacmel.", "Cap-Haïtien.", "Miami.", "Montréal.", "back home.")
+private object EnglishCopy : Copy, JoinCopy by EnglishJoin {
+    override val meet = "Meet people"
+    override val places = listOf("from Jacmel.", "from Cap-Haïtien.", "from Miami.", "from Montréal.", "from back home.")
     override val discreet = "Without everyone knowing."
     override val passed = "You passed"
     override val today = "Today"
@@ -264,7 +302,25 @@ private object EnglishCopy : Copy {
     override val lookAround = "Look without an account"
     override val forgot = "Forgot your password?"
     override val sample = "Sample profile"
-    override val bothLike = "You both like"
+    override fun bothLike(shared: List<Interest>) = "You both like " + shared.joinToString(" and ") { interest(it) }
+    override fun interest(interest: Interest) = when (interest) {
+        Interest.Konpa -> "konpa"
+        Interest.Coffee -> "black coffee"
+        Interest.Sea -> "the sea"
+        Interest.Books -> "books"
+        Interest.Radio -> "radio"
+        Interest.Dance -> "dancing"
+        Interest.Cooking -> "cooking"
+        Interest.Football -> "football"
+        Interest.Church -> "church"
+        Interest.Travel -> "travel"
+        Interest.Movies -> "movies"
+        Interest.Rara -> "rara"
+        Interest.Motorbikes -> "motorbikes"
+        Interest.Fashion -> "fashion"
+        Interest.Tech -> "tech"
+        Interest.Nature -> "nature"
+    }
     override val pass = "Pass"
     override val write = "Write to"
     override val answer = "Reply to this"

@@ -3,6 +3,7 @@ package com.vibenou.app.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -28,6 +29,7 @@ class Look(
     val font: FontFamily,
     val photo: @Composable (PhotoRef) -> Painter,
     val street: @Composable () -> Painter,
+    val decode: (ByteArray) -> ImageBitmap?,
     val reducedMotion: Boolean = false,
 )
 

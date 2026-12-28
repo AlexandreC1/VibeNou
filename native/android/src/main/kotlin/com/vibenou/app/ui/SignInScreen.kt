@@ -59,6 +59,7 @@ fun SignInScreen(
     onPassword: (String) -> Unit,
     onSubmit: () -> Unit,
     onReset: () -> Unit,
+    onJoin: () -> Unit,
     onLookAround: () -> Unit,
     onLanguage: () -> Unit,
 ) {
@@ -129,7 +130,9 @@ fun SignInScreen(
                     onSubmit()
                 }
                 Spacer(Modifier.height(12.dp))
-                SecondAction(copy.lookAround, Modifier.fillMaxWidth(), onClick = onLookAround)
+                SecondAction(copy.createAccount, Modifier.fillMaxWidth(), onClick = onJoin)
+                Spacer(Modifier.height(4.dp))
+                LinkAction(copy.lookAround, Modifier.align(Alignment.CenterHorizontally), onClick = onLookAround)
             }
         }
     }

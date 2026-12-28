@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -47,6 +48,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -170,6 +172,7 @@ fun Field(
     keyboard: KeyboardOptions = KeyboardOptions.Default,
     actions: KeyboardActions = KeyboardActions.Default,
     transform: VisualTransformation = VisualTransformation.None,
+    note: String? = null,
     trailing: @Composable (() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -184,8 +187,9 @@ fun Field(
             label, Type.body(16, strong = true),
             modifier = Modifier.clearAndSetSemantics {}
                 .pointerInput(Unit) { detectTapGestures { focus.requestFocus() } }
-                .padding(bottom = 6.dp),
+                .padding(bottom = if (note == null) 6.dp else 2.dp),
         )
+        if (note != null) Words(note, Type.body(15), Tone.Quiet, Modifier.padding(bottom = 8.dp))
         BasicTextField(
             value = value,
             onValueChange = onChange,
@@ -221,5 +225,54 @@ fun Trouble(text: String, modifier: Modifier = Modifier) {
         Icon(Glyph.Alert, Modifier.padding(top = 1.dp), Tone.Alert, 20.dp)
         Spacer(Modifier.width(8.dp))
         Words(text, Type.body(16, strong = true), Tone.Alert)
+    }
+}
+
+@Composable
+fun Chip(text: String, chosen: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier.toggleable(chosen, remember { MutableInteractionSource() }, null, role = Role.Checkbox) { onToggle() }
+            .background(if (chosen) Tone.Ink else Tone.Page, CircleShape)
+            .border(1.5.dp, if (chosen) Tone.Ink else Tone.Edge, CircleShape)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (chosen) {
+            Icon(Glyph.Check, tint = Color.White, size = 18.dp)
+            Spacer(Modifier.width(7.dp))
+        }
+        Words(text, Type.body(17, strong = true), if (chosen) Color.White else Tone.Ink)
+    }
+}
+
+@Composable
+fun LongField(
+    value: String,
+    label: String,
+    limit: Int,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    wrong: Boolean = false,
+) {
+    Column(modifier) {
+        BasicTextField(
+            value = value,
+            onValueChange = onChange,
+            textStyle = Type.body(18).copy(color = Tone.Ink),
+            cursorBrush = SolidColor(Tone.Ink),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+            decorationBox = { inner ->
+                Box(
+                    Modifier.fillMaxWidth()
+                        .border(2.dp, if (wrong) Tone.Alert else Tone.Ink, RoundedCornerShape(12.dp))
+                        .heightIn(min = 104.dp)
+                        .padding(14.dp),
+                ) { inner() }
+            },
+        )
+        val left = limit - value.length
+        if (left < 60) Words(left.toString(), Type.body(15), Tone.Quiet, Modifier.padding(top = 6.dp))
     }
 }

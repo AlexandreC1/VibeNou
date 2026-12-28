@@ -2,7 +2,6 @@ package com.vibenou.core.people
 
 interface TodayRepository {
     suspend fun today(): List<Person>
-    suspend fun myInterests(): Set<String>
 }
 
 interface NoteSender {

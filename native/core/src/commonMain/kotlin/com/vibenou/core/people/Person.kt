@@ -16,6 +16,10 @@ enum class PromptId {
     BeforeYouSeeMe,
 }
 
+enum class Interest {
+    Konpa, Coffee, Sea, Books, Radio, Dance, Cooking, Football, Church, Travel, Movies, Rara, Motorbikes, Fashion, Tech, Nature
+}
+
 sealed interface Moment {
     data class Words(val prompt: PromptId, val answer: String) : Moment
     data class Picture(val photo: PhotoRef) : Moment
@@ -29,9 +33,9 @@ data class Person(
     val from: String,
     val photo: PhotoRef?,
     val moments: List<Moment>,
-    val interests: Set<String>,
+    val interests: Set<Interest>,
     val isSample: Boolean,
 )
 
-fun sharedInterests(mine: Set<String>, theirs: Set<String>, limit: Int = 2): List<String> =
+fun sharedInterests(mine: Set<Interest>, theirs: Set<Interest>, limit: Int = 2): List<Interest> =
     theirs.filter { it in mine }.take(limit)

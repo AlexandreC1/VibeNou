@@ -13,7 +13,14 @@ Run the shared tests:
 
 The preview installs beside the current app as `com.vibenou.vibenou.preview`. The key in `android/preview.keystore` signs previews only and must never sign a store release.
 
-Sign-in uses the existing Firebase project. The people shown are samples from `SampleTodayRepository`; notes stay on the phone.
+In the preview, sign-in uses the existing Firebase project, while new accounts and profiles stay on the phone. The people shown are samples from `SampleTodayRepository`; notes stay on the phone.
+
+The `lab` build runs the whole joining flow against local Firebase emulators, from the Android emulator:
+
+    cd backend && npx firebase-tools@14 emulators:start --only auth,firestore --project demo-vibenou
+    ./gradlew :android:assembleLab
+    python3 scripts/walk.py lab android/build/outputs/apk/lab/android-lab.apk shots
+
 
 ## Photos
 

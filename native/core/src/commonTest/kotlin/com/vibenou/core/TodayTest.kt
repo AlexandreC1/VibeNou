@@ -1,5 +1,6 @@
 package com.vibenou.core
 
+import com.vibenou.core.people.Interest
 import com.vibenou.core.people.LocalNoteSender
 import com.vibenou.core.people.Moment
 import com.vibenou.core.people.NOTE_LIMIT
@@ -36,7 +37,6 @@ class TodayTest {
         var broken = true
         val repository = object : TodayRepository {
             override suspend fun today(): List<Person> = if (broken) error("down") else samplePeople
-            override suspend fun myInterests() = emptySet<String>()
         }
         val model = TodayModel(repository, LocalNoteSender())
         model.load()
@@ -94,7 +94,8 @@ class TodayTest {
 
     @Test
     fun findsSharedInterests() {
-        assertEquals(listOf("konpa"), sharedInterests(setOf("konpa", "liv"), setOf("moto", "konpa")))
+        assertEquals(listOf(Interest.Konpa), sharedInterests(setOf(Interest.Konpa, Interest.Books), setOf(Interest.Motorbikes, Interest.Konpa)))
+        assertEquals("Vous aimez tous les deux le café noir et la mer", copyFor(Language.French).bothLike(listOf(Interest.Coffee, Interest.Sea)))
     }
 
     @Test

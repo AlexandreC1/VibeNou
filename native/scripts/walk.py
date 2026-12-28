@@ -1,12 +1,18 @@
+import base64
+import io
+import json
 import re
 import subprocess
 import sys
 import time
+import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-APK, OUT = sys.argv[1], Path(sys.argv[2])
-APP = "com.vibenou.vibenou.preview"
+MODE, APK, OUT = sys.argv[1], sys.argv[2], Path(sys.argv[3])
+APP = f"com.vibenou.vibenou.{MODE}"
+AUTH = "http://127.0.0.1:9099"
+DATA = "http://127.0.0.1:8080/v1/projects/demo-vibenou/databases/(default)/documents"
 OUT.mkdir(parents=True, exist_ok=True)
 log = open(OUT / "log.txt", "w")
 
@@ -129,11 +135,158 @@ def demo():
     sh(f"{base} notifications -e visible false")
 
 
-def main():
+def setup():
     adb("install", "-r", APK)
     sh("settings put secure show_ime_with_hard_keyboard 1")
     demo()
     online()
+
+
+def type_in(field, text, **how):
+    tap(field, **how)
+    sh("input text " + "'" + text.replace(" ", "%s") + "'")
+    time.sleep(0.8)
+
+
+def finish():
+    say(sh(f"dumpsys meminfo {APP} | grep -E 'TOTAL PSS|TOTAL:'"))
+    crashes = sh("logcat -d -b crash").strip()
+    say(f"crash log: {crashes or 'empty'}")
+    if crashes:
+        raise RuntimeError("the app crashed")
+
+
+def big_photo():
+    from PIL import Image
+    source = Image.open(Path(__file__).parent.parent / "android/src/main/res/drawable-nodpi/photo_window.webp").convert("RGB")
+    grain = Image.effect_noise((3024, 4032), 40).convert("RGB")
+    upright = Image.blend(source.resize((3024, 4032)), grain, 0.12)
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    exif[0x010F] = "TestCamera"
+    exif.get_ifd(0x8825).update({1: "N", 2: (18.0, 14.0, 5.0), 3: "W", 4: (72.0, 32.0, 6.0)})
+    path = OUT / "camera.jpg"
+    upright.rotate(90, expand=True).save(path, quality=93, exif=exif)
+    say(f"camera photo {path.stat().st_size} bytes")
+    adb("push", str(path), "/sdcard/Pictures/camera.jpg")
+    path.unlink()
+    sh("content call --uri content://media --method scan_volume --arg external_primary")
+    time.sleep(3)
+
+
+def ask(url):
+    request = urllib.request.Request(url, headers={"Authorization": "Bearer owner"})
+    return urllib.request.urlopen(request, timeout=20).read()
+
+
+def answers(name):
+    type_in("Non ou", name)
+    type_in("Laj ou", "17")
+    type_in("Kote ou soti", "Okay")
+    type_in("Kote ou rete kounye a", "Miyami")
+    tap("Kontinye")
+    expect("Fòk ou gen 18 an pou w sèvi ak VibeNou.")
+    shot("31-too-young")
+    tap("Laj ou")
+    sh("input keyevent 123 67 67")
+    sh("input text 31")
+    time.sleep(0.8)
+    shot("32-about")
+    tap("Kontinye")
+    tap("Yon fi")
+    tap("Gason")
+    shot("33-seeking")
+    tap("Kontinye")
+    tap("Konpa")
+    tap("Danse")
+    shot("34-interests")
+    tap("Kontinye")
+    tap("Dimanch mwen")
+    type_in("Dimanch mwen", "Soup joumou, apre sa plaj.", last=True)
+    shot("35-words")
+    tap("Kontinye")
+
+
+def choose_photo():
+    tap("Chwazi yon foto", wait=4)
+    shot("36-picker")
+    tap(" taken on ", partial=True, wait=4)
+    expect("Chanje foto a")
+    shot("37-photo")
+
+
+def lab():
+    big_photo()
+    launch()
+    tap("Kreye yon kont")
+    shot("30-account")
+    type_in("Imèl", "nadia@example.com")
+    type_in("Modpas", "lakay2026")
+    tap("Kreye yon kont", last=True, wait=3)
+    answers("Nadia")
+    choose_photo()
+    sh("svc wifi disable; svc data disable")
+    time.sleep(3)
+    tap("Anrejistre", wait=3)
+    expect("Pa gen koneksyon. Anyen pa pèdi, eseye ankò.")
+    shot("38-offline")
+    sh("svc wifi enable; svc data enable")
+    online()
+    tap("Anrejistre", wait=3)
+    expect("Gade imèl ou")
+    shot("39-check-email")
+    tap("Mwen konfime l", wait=2)
+    expect("Imèl la poko konfime. Louvri lyen an, epi eseye ankò.")
+    codes = json.loads(ask(f"{AUTH}/emulator/v1/projects/demo-vibenou/oobCodes"))["oobCodes"]
+    ask([c for c in codes if c["requestType"] == "VERIFY_EMAIL"][-1]["oobLink"])
+    tap("Mwen konfime l", wait=3)
+    expect("Ekri Nadège")
+    expect("Nou tou de renmen danse")
+    shot("40-after-joining")
+    tap("Pwofil mwen", last=True)
+    expect("Nadia, 31 an")
+    shot("41-my-profile")
+    tap("Sa m renmen")
+    tap("Kwizin")
+    tap("Anrejistre", wait=3)
+    expect("konpa, danse, kwizin")
+    sh(f"am force-stop {APP}")
+    launch(clear=False)
+    expect("Ekri Nadège")
+    tap("Pwofil mwen", last=True, wait=3)
+    expect("Nadia, 31 an")
+    swipe_up()
+    swipe_up()
+    tap("Dekonekte", wait=2)
+    type_in("Imèl", "nadia@example.com")
+    type_in("Modpas", "lakay2026")
+    sh("input keyevent 66")
+    time.sleep(4)
+    tap("Pwofil mwen", last=True, wait=3)
+    expect("Nadia, 31 an")
+    expect("Foto ou")
+    shot("42-signed-in-again")
+    tap("Tout moun mwen parèt devan yo", wait=3)
+
+    listing = json.loads(ask(f"{DATA}/profiles"))["documents"]
+    say(f"profiles on the test server: {len(listing)}")
+    fields = listing[0]["fields"]
+    assert set(fields) == {"name", "age", "from", "livesIn", "interests", "moments", "photoHidden", "updatedAt"}, set(fields)
+    assert fields["photoHidden"]["booleanValue"] is False
+    say("ok others can read only: " + ", ".join(sorted(fields)))
+    user = listing[0]["name"].rsplit("/", 1)[1]
+    picture = json.loads(ask(f"{DATA}/profiles/{user}/photo/current"))["fields"]
+    from PIL import Image
+    for name in ("image", "small"):
+        raw = base64.b64decode(picture[name]["bytesValue"])
+        image = Image.open(io.BytesIO(raw))
+        assert not image.getexif(), "photo still carries camera details"
+        assert image.height >= image.width, "photo lies on its side"
+        say(f"ok {name}: {len(raw)} bytes, {image.width}x{image.height}, no camera or location details")
+        image.save(OUT / f"stored-{name}.png")
+
+
+def preview():
     launch()
     shot("01-signin")
 
@@ -223,13 +376,25 @@ def main():
     sh("settings put system font_scale 1.0")
     sh("wm size reset")
     sh("wm density reset")
-    say(sh(f"dumpsys meminfo {APP} | grep -E 'TOTAL PSS|TOTAL:'"))
-    crashes = sh("logcat -d -b crash")
-    say(f"crash log: {crashes.strip() or 'empty'}")
+    launch()
+    tap("Kreye yon kont")
+    expect("Vèsyon tès", partial=True)
+    shot("30-account")
+    type_in("Imèl", "nadia@example.com")
+    type_in("Modpas", "lakay2026")
+    tap("Kreye yon kont", last=True, wait=3)
+    answers("Nadia")
+    tap("Anrejistre", wait=3)
+    expect("Ekri Nadège")
+    tap("Pwofil mwen", last=True)
+    expect("Nadia, 31 an")
+    shot("38-my-profile")
 
 
 try:
-    main()
+    setup()
+    {"preview": preview, "lab": lab}[MODE]()
+    finish()
 finally:
     (OUT / "logcat.txt").write_text(sh("logcat -d -t 1500 *:W"))
     log.close()

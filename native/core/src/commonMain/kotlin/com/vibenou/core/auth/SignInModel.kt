@@ -62,14 +62,14 @@ class SignInModel(private val gateway: AuthGateway, private val vault: SessionVa
         }
     }
 
+    fun joined(session: Session) {
+        vault.write(session)
+        mutable.value = SignInState(session = session)
+    }
+
     fun signOut() {
         vault.clear()
         mutable.value = SignInState()
-    }
-
-    private fun looksLikeEmail(value: String): Boolean {
-        val at = value.indexOf('@')
-        return at > 0 && value.indexOf('.', at) > at + 1 && !value.endsWith('.') && ' ' !in value
     }
 
     private fun AuthProblem.toNotice(): SignInNotice = when (this) {
@@ -77,6 +77,6 @@ class SignInModel(private val gateway: AuthGateway, private val vault: SessionVa
         AuthProblem.TooManyTries -> SignInNotice.TooManyTries
         AuthProblem.Disabled -> SignInNotice.Disabled
         AuthProblem.Offline -> SignInNotice.Offline
-        AuthProblem.Unknown -> SignInNotice.Unknown
+        AuthProblem.EmailTaken, AuthProblem.WeakPassword, AuthProblem.Unknown -> SignInNotice.Unknown
     }
 }

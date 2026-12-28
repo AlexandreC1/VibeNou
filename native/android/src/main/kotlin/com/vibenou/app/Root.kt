@@ -1,9 +1,13 @@
 package com.vibenou.app
 
 import android.animation.ValueAnimator
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.Font
@@ -38,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vibenou.app.ui.Edges
+import com.vibenou.app.ui.JoinScreen
 import com.vibenou.app.ui.LanguageSheet
 import com.vibenou.app.ui.LocalCopy
 import com.vibenou.app.ui.LocalEdges
@@ -54,6 +60,7 @@ import com.vibenou.app.ui.Tone
 import com.vibenou.app.ui.Type
 import com.vibenou.app.ui.Words
 import com.vibenou.app.ui.WriteSheet
+import com.vibenou.core.me.JoinNotice
 import com.vibenou.core.people.PhotoRef
 import com.vibenou.core.text.copyFor
 import kotlinx.coroutines.launch
@@ -76,6 +83,7 @@ private val albert = FontFamily(
 fun Root(model: MainViewModel) {
     val language by model.language.collectAsStateWithLifecycle()
     val inside by model.inside.collectAsStateWithLifecycle()
+    val joining by model.joining.collectAsStateWithLifecycle()
     val still = remember { !ValueAnimator.areAnimatorsEnabled() }
     var picking by rememberSaveable { mutableStateOf(false) }
     val look = remember(still) {
@@ -83,6 +91,7 @@ fun Root(model: MainViewModel) {
             font = albert,
             photo = { painterResource(photos.getValue(it)) },
             street = { painterResource(R.drawable.photo_hillside) },
+            decode = { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() },
             reducedMotion = still,
         )
     }
@@ -96,7 +105,11 @@ fun Root(model: MainViewModel) {
         LocalEdges provides Edges(top, bottom, keyboard),
     ) {
         Box(Modifier.fillMaxSize().background(Tone.Page)) {
-            if (inside) Inside(model) { picking = true } else Door(model) { picking = true }
+            when {
+                joining -> Joining(model)
+                inside -> Inside(model) { picking = true }
+                else -> Door(model) { picking = true }
+            }
             if (picking) {
                 BackHandler { picking = false }
                 LanguageSheet(language, onPick = { model.setLanguage(it); picking = false }, onDismiss = { picking = false })
@@ -123,15 +136,46 @@ private fun Door(model: MainViewModel, onLanguage: () -> Unit) {
         onPassword = model.signIn::password,
         onSubmit = model::submit,
         onReset = model::resetPassword,
+        onJoin = model::startJoining,
         onLookAround = model::enter,
         onLanguage = onLanguage,
     )
 }
 
 @Composable
+private fun Joining(model: MainViewModel) {
+    val state by model.join.state.collectAsStateWithLifecycle()
+    val me by model.me.state.collectAsStateWithLifecycle()
+    val photoFailed by model.photoFailed.collectAsStateWithLifecycle()
+    val view = LocalView.current
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) model.pickedPhoto(uri)
+    }
+    val back = { if (!model.join.back()) model.stopJoining() }
+    BackHandler(onBack = back)
+    LaunchedEffect(state.done) { if (state.done) model.stopJoining() }
+    LaunchedEffect(state.notice) {
+        if (state.notice != null && state.notice != JoinNotice.SentAgain && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            view.performHapticFeedback(HapticFeedbackConstants.REJECT)
+        }
+    }
+    JoinScreen(
+        state = state,
+        model = model.join,
+        onPhoneOnly = model.onPhoneOnly,
+        savedPhoto = if (state.editing) me.photo else null,
+        photoFailed = photoFailed,
+        onPickPhoto = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        onNext = model::nextStep,
+        onSendAgain = model::sendAgain,
+        onBack = back,
+    )
+}
+
+@Composable
 private fun Inside(model: MainViewModel, onLanguage: () -> Unit) {
     val state by model.today.state.collectAsStateWithLifecycle()
-    val account by model.signIn.state.collectAsStateWithLifecycle()
+    val me by model.me.state.collectAsStateWithLifecycle()
     val language by model.language.collectAsStateWithLifecycle()
     val view = LocalView.current
     val scope = rememberCoroutineScope()
@@ -153,9 +197,13 @@ private fun Inside(model: MainViewModel, onLanguage: () -> Unit) {
                 }
                 Tab.Messages -> MessagesScreen(state)
                 Tab.Me -> MeScreen(
+                    me = me,
                     photo = state.myPhoto,
                     language = language,
-                    signedInAs = account.session?.email,
+                    onPart = model::editPart,
+                    onMake = model::startJoining,
+                    onConfirm = model::confirmEmail,
+                    onReload = model::loadMe,
                     onPhoto = model::setPhoto,
                     onLanguage = onLanguage,
                     onAccount = model::leave,

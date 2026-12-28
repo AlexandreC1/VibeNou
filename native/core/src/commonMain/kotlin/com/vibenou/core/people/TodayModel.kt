@@ -21,7 +21,7 @@ data class TodayState(
     val loading: Boolean = true,
     val failed: Boolean = false,
     val people: List<Person> = emptyList(),
-    val myInterests: Set<String> = emptySet(),
+    val myInterests: Set<Interest> = emptySet(),
     val myPhoto: PhotoChoice = PhotoChoice.Hidden,
     val notes: List<Note> = emptyList(),
     val writing: Writing? = null,
@@ -35,14 +35,14 @@ class TodayModel(private val repository: TodayRepository, private val sender: No
 
     suspend fun load() {
         mutable.update { it.copy(loading = true, failed = false) }
-        runCatching { repository.today() to repository.myInterests() }
-            .onSuccess { (people, mine) ->
-                mutable.update { it.copy(loading = false, people = people, myInterests = mine) }
-            }
+        runCatching { repository.today() }
+            .onSuccess { people -> mutable.update { it.copy(loading = false, people = people) } }
             .onFailure { mutable.update { it.copy(loading = false, failed = true) } }
     }
 
     fun setMyPhoto(choice: PhotoChoice) = mutable.update { it.copy(myPhoto = choice) }
+
+    fun setMyInterests(interests: Set<Interest>) = mutable.update { it.copy(myInterests = interests) }
 
     fun startWriting(person: Person, prompt: PromptId?) =
         mutable.update { it.copy(writing = Writing(person, prompt)) }

@@ -25,6 +25,7 @@ android {
         versionCode = 100
         versionName = "2.0.0-preview1"
         buildConfigField("String", "FIREBASE_KEY", "\"$firebaseKey\"")
+        buildConfigField("String", "LAB", "\"\"")
     }
 
     signingConfigs {
@@ -48,6 +49,11 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.getByName("preview")
+        }
+        create("lab") {
+            initWith(getByName("preview"))
+            applicationIdSuffix = ".lab"
+            buildConfigField("String", "LAB", "\"10.0.2.2\"")
         }
     }
 

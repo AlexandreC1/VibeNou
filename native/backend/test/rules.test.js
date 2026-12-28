@@ -2,7 +2,7 @@ import { after, before, beforeEach, test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import {
-  addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc, Timestamp, updateDoc,
+  addDoc, Bytes, collection, deleteDoc, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc, Timestamp, updateDoc,
 } from 'firebase/firestore'
 
 const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080').split(':')
@@ -24,6 +24,10 @@ const account = (name) => ({
 })
 
 const card = (photoHidden = true) => ({ name: 'Nadège', age: 29, from: 'Jakmèl', photoHidden, updatedAt: serverTimestamp() })
+
+const picture = (size = 1000) => ({
+  image: Bytes.fromUint8Array(new Uint8Array(size)), small: Bytes.fromUint8Array(new Uint8Array(100)), updatedAt: serverTimestamp(),
+})
 
 const message = (from, to) => ({
   senderId: from, receiverId: to, message: 'Bonjou', timestamp: Timestamp.now(), isRead: false,
@@ -73,7 +77,7 @@ test('profiles are read a few at a time by verified members', async () => {
 
 test('a hidden photo opens for one chosen person at a time', async () => {
   await setDoc(doc(nadege, 'profiles/nadege'), card(true))
-  await assertSucceeds(setDoc(doc(nadege, 'profiles/nadege/photo/current'), { path: 'a.webp', updatedAt: serverTimestamp() }))
+  await assertSucceeds(setDoc(doc(nadege, 'profiles/nadege/photo/current'), picture()))
   await assertFails(getDoc(doc(ralph, 'profiles/nadege/photo/current')))
   await assertFails(setDoc(doc(ralph, 'profiles/nadege/shownTo/ralph'), { shownAt: serverTimestamp() }))
   await assertSucceeds(setDoc(doc(nadege, 'profiles/nadege/shownTo/ralph'), { shownAt: serverTimestamp() }))
@@ -84,7 +88,7 @@ test('a hidden photo opens for one chosen person at a time', async () => {
 
 test('a shown photo is open to members', async () => {
   await setDoc(doc(nadege, 'profiles/nadege'), card(false))
-  await setDoc(doc(nadege, 'profiles/nadege/photo/current'), { path: 'a.webp', updatedAt: serverTimestamp() })
+  await setDoc(doc(nadege, 'profiles/nadege/photo/current'), picture())
   await assertSucceeds(getDoc(doc(ralph, 'profiles/nadege/photo/current')))
   await assertFails(getDoc(doc(unverified, 'profiles/nadege/photo/current')))
 })
@@ -103,3 +107,6 @@ test('a member cannot mark their own email as verified', async () => {
   await assertFails(updateDoc(doc(unverified, 'users/stanley'), { emailVerified: true }))
   await assertSucceeds(updateDoc(doc(unverified, 'users/stanley'), { bio: 'Bonjou' }))
 })
+
+test('an oversized photo is refused', () =>
+  assertFails(setDoc(doc(nadege, 'profiles/nadege/photo/current'), picture(300001))))
