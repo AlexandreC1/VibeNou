@@ -11,7 +11,6 @@ from pathlib import Path
 
 MODE, APK, OUT = sys.argv[1], sys.argv[2], Path(sys.argv[3])
 APP = f"com.vibenou.vibenou.{MODE}"
-AUTH = "http://127.0.0.1:9099"
 DATA = "http://127.0.0.1:8080/v1/projects/demo-vibenou/databases/(default)/documents"
 OUT.mkdir(parents=True, exist_ok=True)
 log = open(OUT / "log.txt", "w")
@@ -218,7 +217,25 @@ def choose_photo():
     shot("37-photo")
 
 
+def same(what, got, wanted):
+    if got != wanted:
+        raise RuntimeError(f"{what}: got {got}, wanted {wanted}")
+    say(f"ok {what}")
+
+
+def eventually(what, check, wanted):
+    for _ in range(20):
+        got = check()
+        if got == wanted:
+            break
+        time.sleep(1.5)
+    same(what, got, wanted)
+
+
 def lab():
+    from member import Member, call, confirm_newest
+    ralph = Member("Ralph", "male", "female", "Miyami", ["Konpa", "Dance"])
+    Member("Eddy", "male", "male", "Miyami", ["Konpa", "Dance"])
     big_photo()
     launch()
     tap("Kreye yon kont")
@@ -228,65 +245,167 @@ def lab():
     tap("Kreye yon kont", last=True, wait=3)
     answers("Nadia")
     choose_photo()
-    sh("svc wifi disable; svc data disable")
-    time.sleep(3)
+    offline()
     tap("Anrejistre", wait=3)
     expect("Pa gen koneksyon. Anyen pa pèdi, eseye ankò.")
     shot("38-offline")
-    sh("svc wifi enable; svc data enable")
-    online()
+    back_online()
     tap("Anrejistre", wait=3)
     expect("Gade imèl ou")
-    shot("39-check-email")
     tap("Mwen konfime l", wait=2)
     expect("Imèl la poko konfime. Louvri lyen an, epi eseye ankò.")
-    codes = json.loads(ask(f"{AUTH}/emulator/v1/projects/demo-vibenou/oobCodes"))["oobCodes"]
-    ask([c for c in codes if c["requestType"] == "VERIFY_EMAIL"][-1]["oobLink"])
-    tap("Mwen konfime l", wait=3)
-    expect("Ekri Nadège")
-    expect("Nou tou de renmen danse")
-    shot("40-after-joining")
+    tap("M ap fè sa pita", wait=3)
+    expect("Konfime imèl ou pou w wè moun.")
+    shot("39-unconfirmed")
+    tap("Konfime imèl ou", wait=2)
+    confirm_newest("nadia@example.com")
+    tap("Mwen konfime l", wait=4)
+    expect("Ekri Ralph")
+    expect("1 sou 1 jodi a")
+    expect("Nou tou de renmen danse", partial=True)
+    shot("40-real-person")
+    people = call(f"{DATA}/users")[1]["documents"]
+    nadia = [one["name"].rsplit("/", 1)[1] for one in people if one["fields"]["name"]["stringValue"] == "Nadia"][0]
+
+    tap("Reponn sa a")
+    time.sleep(1.5)
+    sh("input text 'Bonjou%sRalph'")
+    time.sleep(1)
+    tap("Voye", wait=3)
+    expect("Li pati.")
+    expect("W ap ka ekri ankò lè Ralph reponn.")
+    tap("Fèmen")
+    tap("Gade mesaj la", wait=3)
+    expect("Bonjou Ralph")
+    expect("W ap ka ekri ankò lè Ralph reponn.")
+    shot("41-first-message")
+    same("the other person got it once", ralph.messages(nadia), (200, ["Bonjou Ralph"]))
+    same("he cannot see her hidden photo", ralph.photo(nadia)[0], 403)
+    same("he answers", ralph.say(nadia, "Bonjou Nadia, sak pase", answer=True), 200)
+    expect("Bonjou Nadia, sak pase")
+    expect("Mesaj ou")
+    shot("42-answer")
+    tap("Montre l", wait=2)
+    expect("Ralph ka wè foto ou.")
+    status, size = ralph.photo(nadia)
+    same("now he can", (status, size > 5000), (200, True))
+    tap("Kache l", wait=2)
+    expect("Ralph pa wè foto ou.")
+    same("and taken back, he cannot", ralph.photo(nadia)[0], 403)
+
+    offline()
+    type_in("Mesaj ou", "Map vini demen")
+    tap("Voye", wait=3)
+    expect("Ap tann koneksyon")
+    shot("43-waiting")
+    sh(f"am force-stop {APP}")
+    back_online()
+    launch(clear=False)
+    time.sleep(4)
+    eventually("sent once after a restart", lambda: ralph.messages(nadia)[1][-1:], ["Map vini demen"])
+    same("no copy", ralph.messages(nadia)[1].count("Map vini demen"), 1)
+    same("he writes while she is elsewhere", ralph.say(nadia, "M ap tann ou"), 200)
+    for _ in range(20):
+        if find("moun ekri w", partial=True):
+            break
+        time.sleep(1.5)
+    expect("1 moun ekri w")
+    tap("Mesaj", last=True)
+    expect("M ap tann ou")
+    shot("44-messages")
+    tap("M ap tann ou", wait=3)
+
+    tap("Plis chwa")
+    shot("45-menu")
+    tap("Siyale Ralph")
+    shot("46-report")
+    swipe_up()
+    tap("Bloke moun sa a tou")
+    tap("Voye rapò a", wait=2)
+    expect("Chwazi sa k pase a.")
+    swipe_down()
+    tap("Se yon fo pwofil")
+    swipe_up()
+    tap("Voye rapò a", wait=3)
+    expect("Mèsi. Rapò a rive.")
+    tap("Fèmen")
+    report = call(f"{DATA}/reports")[1]["documents"][0]["fields"]
+    same("the report names the problem", report["category"]["stringValue"], "fake")
+    same("the report carries the chat", len(report["messages"]["arrayValue"]["values"]), 4)
+
+    same("he blocks her", ralph.block(nadia), 200)
+    expect("Moun sa a pa disponib ankò.")
+    shot("47-gone")
+    tap("Retounen")
+    expect("Ou poko ekri pèsonn.")
+    same("he unblocks her", ralph.unblock(nadia), 200)
+    sh(f"am force-stop {APP}")
+    launch(clear=False)
+    tap("Mesaj", last=True, wait=3)
+    tap("M ap tann ou", wait=3)
+    tap("Plis chwa")
+    tap("Bloke Ralph")
+    shot("48-block")
+    tap("Bloke", wait=3)
+    expect("Ou poko ekri pèsonn.")
+    same("he can no longer write", ralph.say(nadia, "Alo"), 403)
+    same("or read the old chat", ralph.messages(nadia)[0], 403)
+    same("or open her profile", ralph.get(f"profiles/{nadia}")[0], 403)
     tap("Pwofil mwen", last=True)
+    swipe_up()
+    expect("Moun ou bloke")
+    shot("49-blocked")
+    tap("Debloke", wait=3)
+    tap("Mesaj", last=True)
+    expect("M ap tann ou")
+
+    tap("Pwofil mwen", last=True)
+    swipe_down()
+    swipe_down()
     expect("Nadia, 31 an")
-    shot("41-my-profile")
+    shot("50-my-profile")
     tap("Sa m renmen")
     tap("Kwizin")
     tap("Anrejistre", wait=3)
     expect("konpa, danse, kwizin")
-    sh(f"am force-stop {APP}")
-    launch(clear=False)
-    expect("Ekri Nadège")
-    tap("Pwofil mwen", last=True, wait=3)
-    expect("Nadia, 31 an")
+    check_stored(nadia)
+
+    Member("Lola", "female", "female", "Miyami", ["Konpa"])
+    swipe_up()
     swipe_up()
     swipe_up()
     tap("Dekonekte", wait=2)
-    type_in("Imèl", "nadia@example.com")
+    type_in("Imèl", "lola@example.com")
     type_in("Modpas", "lakay2026")
     sh("input keyevent 66")
     time.sleep(4)
-    tap("Pwofil mwen", last=True, wait=3)
-    expect("Nadia, 31 an")
-    expect("Foto ou")
-    shot("42-signed-in-again")
-    tap("Tout moun mwen parèt devan yo", wait=3)
+    tap("Jodi a", last=True)
+    expect("Pa gen moun nouvo jodi a.")
+    shot("51-empty-day")
 
-    listing = json.loads(ask(f"{DATA}/profiles"))["documents"]
-    say(f"profiles on the test server: {len(listing)}")
-    fields = listing[0]["fields"]
-    assert set(fields) == {"name", "age", "from", "livesIn", "interests", "moments", "photoHidden", "updatedAt"}, set(fields)
-    assert fields["photoHidden"]["booleanValue"] is False
-    say("ok others can read only: " + ", ".join(sorted(fields)))
-    user = listing[0]["name"].rsplit("/", 1)[1]
-    picture = json.loads(ask(f"{DATA}/profiles/{user}/photo/current"))["fields"]
+
+def offline():
+    sh("svc wifi disable; svc data disable")
+    time.sleep(3)
+
+
+def back_online():
+    sh("svc wifi enable; svc data enable")
+    online()
+
+
+def check_stored(user):
     from PIL import Image
+    fields = json.loads(ask(f"{DATA}/profiles/{user}"))["fields"]
+    wanted = {"name", "age", "from", "livesIn", "interests", "moments", "photoHidden", "hasPhoto", "updatedAt"}
+    same("others can read only the profile", set(fields), wanted)
+    picture = json.loads(ask(f"{DATA}/profiles/{user}/photo/current"))["fields"]
     for name in ("image", "small"):
         raw = base64.b64decode(picture[name]["bytesValue"])
         image = Image.open(io.BytesIO(raw))
         assert not image.getexif(), "photo still carries camera details"
         assert image.height >= image.width, "photo lies on its side"
         say(f"ok {name}: {len(raw)} bytes, {image.width}x{image.height}, no camera or location details")
-        image.save(OUT / f"stored-{name}.png")
 
 
 def preview():
@@ -343,7 +462,7 @@ def preview():
     time.sleep(1.5)
     expect("Ekri Widlyne")
     tap("Mesaj")
-    expect("Manman m menm jan!")
+    expect("Ou: Manman m menm jan!")
     shot("16-messages")
     tap("Pwofil mwen", last=True)
     expect("Kiyès ki wè foto m")

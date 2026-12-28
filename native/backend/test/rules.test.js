@@ -2,7 +2,8 @@ import { after, before, beforeEach, test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import {
-  addDoc, Bytes, collection, deleteDoc, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc, Timestamp, updateDoc,
+  addDoc, Bytes, collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc, Timestamp,
+  updateDoc, where, writeBatch,
 } from 'firebase/firestore'
 
 const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080').split(':')
@@ -11,6 +12,7 @@ let env
 let nadege
 let ralph
 let unverified
+let stranger
 
 const account = (name) => ({
   uid: name,
@@ -29,9 +31,30 @@ const picture = (size = 1000) => ({
   image: Bytes.fromUint8Array(new Uint8Array(size)), small: Bytes.fromUint8Array(new Uint8Array(100)), updatedAt: serverTimestamp(),
 })
 
-const message = (from, to) => ({
-  senderId: from, receiverId: to, message: 'Bonjou', timestamp: Timestamp.now(), isRead: false,
+const message = (from, to, more = {}) => ({
+  senderId: from, receiverId: to, message: 'Bonjou', timestamp: serverTimestamp(), isRead: false, ...more,
 })
+
+const ROOM = 'chatRooms/nadege_ralph'
+
+const send = (db, from, to, { room = {}, open = false, id = 'm1', text = {} } = {}) => {
+  const batch = writeBatch(db)
+  const last = { lastMessage: 'Bonjou', lastMessageTime: serverTimestamp(), lastSender: from }
+  if (open) {
+    batch.set(doc(db, ROOM), { participants: ['nadege', 'ralph'], first: from, answered: false, unreadCount: { [to]: 1 }, ...last, ...room })
+  } else {
+    batch.update(doc(db, ROOM), { ...last, ...room })
+  }
+  batch.set(doc(db, ROOM, 'messages', id), message(from, to, text))
+  return batch.commit()
+}
+
+const block = (db, me, other) => {
+  const batch = writeBatch(db)
+  batch.set(doc(db, 'users', me, 'blockedUsers', other), { blockedAt: serverTimestamp(), reason: 'other' })
+  batch.update(doc(db, ROOM), { closedBy: me })
+  return batch.commit()
+}
 
 before(async () => {
   env = await initializeTestEnvironment({
@@ -40,6 +63,7 @@ before(async () => {
   })
   nadege = env.authenticatedContext('nadege', { email_verified: true }).firestore()
   ralph = env.authenticatedContext('ralph', { email_verified: true }).firestore()
+  stranger = env.authenticatedContext('stranger', { email_verified: true }).firestore()
   unverified = env.authenticatedContext('stanley', { email_verified: false }).firestore()
 })
 
@@ -48,7 +72,7 @@ beforeEach(async () => {
   await env.withSecurityRulesDisabled(async (admin) => {
     const db = admin.firestore()
     for (const name of ['nadege', 'ralph', 'stanley']) await setDoc(doc(db, 'users', name), account(name))
-    await setDoc(doc(db, 'chatRooms', 'nadege_ralph'), { participants: ['nadege', 'ralph'], unreadCount: {} })
+    await setDoc(doc(db, 'users/ralph/met/nadege'), { day: '2026-12-28' })
   })
 })
 
@@ -69,10 +93,16 @@ test('a profile carries only what members should see', async () => {
   await assertFails(setDoc(doc(ralph, 'profiles/nadege'), card()))
 })
 
-test('profiles are read a few at a time by verified members', async () => {
-  await assertSucceeds(getDocs(query(collection(ralph, 'profiles'), limit(30))))
-  await assertFails(getDocs(collection(ralph, 'profiles')))
-  await assertFails(getDocs(query(collection(unverified, 'profiles'), limit(5))))
+test('profiles open only for people who were introduced', async () => {
+  await setDoc(doc(nadege, 'profiles/nadege'), card())
+  await setDoc(doc(ralph, 'profiles/ralph'), card())
+  await assertSucceeds(getDoc(doc(ralph, 'profiles/nadege')))
+  await assertFails(getDoc(doc(nadege, 'profiles/ralph')))
+  await assertFails(getDoc(doc(unverified, 'profiles/nadege')))
+  await assertFails(getDocs(query(collection(ralph, 'profiles'), limit(5))))
+  await assertFails(setDoc(doc(nadege, 'users/nadege/met/ralph'), { day: '2026-12-28' }))
+  await assertSucceeds(send(ralph, 'ralph', 'nadege', { open: true }))
+  await assertSucceeds(getDoc(doc(nadege, 'profiles/ralph')))
 })
 
 test('a hidden photo opens for one chosen person at a time', async () => {
@@ -93,14 +123,65 @@ test('a shown photo is open to members', async () => {
   await assertFails(getDoc(doc(unverified, 'profiles/nadege/photo/current')))
 })
 
-test('a block stops messages and profiles in both directions', async () => {
-  const room = (db) => collection(db, 'chatRooms/nadege_ralph/messages')
-  await setDoc(doc(nadege, 'profiles/nadege'), card())
-  await assertSucceeds(addDoc(room(ralph), message('ralph', 'nadege')))
-  await setDoc(doc(nadege, 'users/nadege/blockedUsers/ralph'), { blockedAt: Timestamp.now(), reason: 'other' })
-  await assertFails(addDoc(room(ralph), message('ralph', 'nadege')))
-  await assertFails(addDoc(room(nadege), message('nadege', 'ralph')))
-  await assertFails(getDoc(doc(ralph, 'profiles/nadege')))
+test('one message until the other person answers', async () => {
+  await assertFails(send(nadege, 'nadege', 'ralph', { open: true }))
+  await assertSucceeds(send(ralph, 'ralph', 'nadege', { open: true }))
+  await assertFails(send(ralph, 'ralph', 'nadege', { id: 'm2' }))
+  await assertFails(send(ralph, 'ralph', 'nadege', { id: 'm2', room: { answered: true } }))
+  await assertFails(send(nadege, 'nadege', 'ralph', { id: 'm3' }))
+  await assertSucceeds(send(nadege, 'nadege', 'ralph', { id: 'm3', room: { answered: true } }))
+  await assertSucceeds(send(ralph, 'ralph', 'nadege', { id: 'm4' }))
+})
+
+test('nobody writes as someone else, changes or deletes a message, or reads a stranger\'s chat', async () => {
+  await send(ralph, 'ralph', 'nadege', { open: true })
+  await assertFails(send(nadege, 'ralph', 'nadege', { id: 'm2' }))
+  await assertFails(send(nadege, 'nadege', 'ralph', { id: 'm2', room: { answered: true }, text: { timestamp: Timestamp.fromMillis(0) } }))
+  await assertFails(updateDoc(doc(ralph, ROOM, 'messages/m1'), { message: 'Lòt bagay' }))
+  await assertFails(deleteDoc(doc(ralph, ROOM, 'messages/m1')))
+  await assertFails(getDoc(doc(stranger, ROOM)))
+  await assertFails(getDocs(collection(stranger, ROOM, 'messages')))
+  await assertFails(getDocs(query(collection(stranger, 'chatRooms'), where('participants', 'array-contains', 'nadege'))))
+  await assertSucceeds(getDocs(query(collection(nadege, 'chatRooms'), where('participants', 'array-contains', 'nadege'))))
+})
+
+for (const [who, against] of [['nadege', 'ralph'], ['ralph', 'nadege']]) {
+  test(`a block by ${who} closes the old chat, profiles and photos`, async () => {
+    const db = { nadege, ralph }
+    await setDoc(doc(nadege, 'profiles/nadege'), card(false))
+    await setDoc(doc(ralph, 'profiles/ralph'), card(false))
+    await setDoc(doc(db[who], `profiles/${who}/photo/current`), picture())
+    await send(ralph, 'ralph', 'nadege', { open: true })
+    await send(nadege, 'nadege', 'ralph', { id: 'm2', room: { answered: true } })
+    await assertFails(updateDoc(doc(db[who], ROOM), { closedBy: who }))
+    await assertSucceeds(block(db[who], who, against))
+    await assertFails(send(db[against], against, who, { id: 'm3' }))
+    await assertFails(send(db[who], who, against, { id: 'm3' }))
+    await assertFails(getDocs(collection(db[against], ROOM, 'messages')))
+    await assertSucceeds(getDocs(collection(db[who], ROOM, 'messages')))
+    await assertFails(getDoc(doc(db[against], `profiles/${who}`)))
+    await assertFails(getDoc(doc(db[against], `profiles/${who}/photo/current`)))
+    await assertFails(getDoc(doc(db[against], `users/${who}/blockedUsers/${against}`)))
+    await assertFails(updateDoc(doc(db[against], ROOM), { closedBy: deleteField() }))
+    await assertSucceeds(deleteDoc(doc(db[who], `users/${who}/blockedUsers/${against}`)))
+    await assertSucceeds(updateDoc(doc(db[who], ROOM), { closedBy: deleteField() }))
+    await assertSucceeds(send(db[against], against, who, { id: 'm4' }))
+  })
+}
+
+test('a report carries its chat, only for people in that chat', async () => {
+  const report = (from, about, more = {}) => ({
+    reporterId: from, reportedUserId: about, category: 'harassment', reason: 'Li joure m', timestamp: serverTimestamp(),
+    status: 'pending', reviewed: false, ...more,
+  })
+  const chat = { chatRoomId: 'nadege_ralph', messages: [{ id: 'm1', senderId: 'ralph', message: 'Bonjou' }] }
+  await assertFails(addDoc(collection(nadege, 'reports'), report('nadege', 'ralph', chat)))
+  await send(ralph, 'ralph', 'nadege', { open: true })
+  await assertSucceeds(addDoc(collection(nadege, 'reports'), report('nadege', 'ralph', chat)))
+  await assertSucceeds(addDoc(collection(nadege, 'reports'), report('nadege', 'ralph')))
+  await assertFails(addDoc(collection(stranger, 'reports'), report('stranger', 'ralph', chat)))
+  await assertFails(addDoc(collection(ralph, 'reports'), report('nadege', 'ralph')))
+  await assertFails(getDocs(query(collection(ralph, 'reports'), where('reportedUserId', '==', 'ralph'))))
 })
 
 test('a member cannot mark their own email as verified', async () => {

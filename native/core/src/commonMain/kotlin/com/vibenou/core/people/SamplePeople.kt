@@ -1,15 +1,12 @@
 package com.vibenou.core.people
 
-class SampleTodayRepository : TodayRepository {
-    override suspend fun today(): List<Person> = samplePeople
-}
+import com.vibenou.core.me.Kept
 
-class LocalNoteSender : NoteSender {
-    private val kept = mutableListOf<Note>()
-    val notes: List<Note> get() = kept.toList()
-    override suspend fun send(note: Note) {
-        kept += note
-    }
+class SampleDirectory : TodayRepository, People {
+    override suspend fun today(): Kept<List<Person>> = Kept.Yes(samplePeople)
+    override suspend fun person(id: String): Kept<Person?> = Kept.Yes(samplePeople.firstOrNull { it.id == id })
+    override suspend fun picture(id: String, small: Boolean): Kept<Picture> =
+        Kept.Yes(samplePeople.firstOrNull { it.id == id }?.picture ?: Picture.None)
 }
 
 val samplePeople: List<Person> = listOf(
@@ -19,7 +16,7 @@ val samplePeople: List<Person> = listOf(
         age = 29,
         livesIn = "Petyonvil",
         from = "Jakmèl",
-        photo = PhotoRef.Window,
+        picture = Picture.Sample(PhotoRef.Window),
         moments = listOf(
             Moment.Words(PromptId.MakesMeLaugh, "Manman m k ap fè vwa matant mwen nan telefòn."),
             Moment.Words(PromptId.MySunday, "Kafe nwa, radyo a ba, epi pèsonn pa rele m anvan dizè."),
@@ -33,7 +30,7 @@ val samplePeople: List<Person> = listOf(
         age = 33,
         livesIn = "Okap",
         from = "Okap",
-        photo = null,
+        picture = Picture.Hidden,
         moments = listOf(
             Moment.Words(PromptId.MusicForever, "Yon bas konpa ki pran tan l. Mwen jwe chak vandredi, vin tande."),
             Moment.Words(PromptId.IfWeWentOut, "Nou kite machin nan, nou mache bò lanmè a, epi ou chwazi mizik la."),
@@ -47,7 +44,7 @@ val samplePeople: List<Person> = listOf(
         age = 31,
         livesIn = "Miyami",
         from = "Pòsali",
-        photo = PhotoRef.Braids,
+        picture = Picture.Sample(PhotoRef.Braids),
         moments = listOf(
             Moment.Words(PromptId.TakeYouThere, "Pòsali, anba pye bwa pentire yo, anvan solèy la cho."),
             Moment.Picture(PhotoRef.PortSalut),
@@ -62,7 +59,7 @@ val samplePeople: List<Person> = listOf(
         age = 27,
         livesIn = "Senmak",
         from = "Gonayiv",
-        photo = PhotoRef.Jacket,
+        picture = Picture.Sample(PhotoRef.Jacket),
         moments = listOf(
             Moment.Words(PromptId.HiddenTalent, "Mwen ka repare nenpòt moto ak yon sèl kle epi anpil pasyans."),
             Moment.Picture(PhotoRef.Moto),
@@ -77,7 +74,7 @@ val samplePeople: List<Person> = listOf(
         age = 35,
         livesIn = "Pòtoprens",
         from = "Jeremi",
-        photo = null,
+        picture = Picture.Hidden,
         moments = listOf(
             Moment.Words(PromptId.BeforeYouSeeMe, "Di m ki dènye liv ou te fini. Foto a ka tann."),
             Moment.Words(PromptId.MySunday, "Legliz, diri ak pwa, epi yon ti dòmi san alam."),

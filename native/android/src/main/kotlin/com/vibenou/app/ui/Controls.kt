@@ -54,6 +54,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.unit.dp
 
 data class Edges(val top: Dp = 0.dp, val bottom: Dp = 0.dp, val keyboard: Dp = 0.dp)
@@ -274,5 +278,42 @@ fun LongField(
         )
         val left = limit - value.length
         if (left < 60) Words(left.toString(), Type.body(15), Tone.Quiet, Modifier.padding(top = 6.dp))
+    }
+}
+
+@Composable
+fun TickRow(text: String, note: String?, on: Boolean, onChange: (Boolean) -> Unit) {
+    val box = RoundedCornerShape(6.dp)
+    Row(
+        Modifier.fillMaxWidth()
+            .toggleable(on, remember { MutableInteractionSource() }, null, role = Role.Checkbox, onValueChange = onChange)
+            .heightIn(min = 52.dp)
+            .padding(vertical = 10.dp),
+        verticalAlignment = if (note == null) Alignment.CenterVertically else Alignment.Top,
+    ) {
+        Box(
+            Modifier.size(24.dp).background(if (on) Tone.Ink else Tone.Page, box).border(2.dp, if (on) Tone.Ink else Tone.Edge, box),
+            contentAlignment = Alignment.Center,
+        ) { if (on) Icon(Glyph.Check, tint = Color.White, size = 18.dp) }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Words(text, Type.body(17))
+            if (note != null) Words(note, Type.body(15), Tone.Quiet, Modifier.padding(top = 3.dp))
+        }
+    }
+}
+
+@Composable
+fun Notice(title: String, note: String, action: String?, onAction: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().background(Tone.Page).verticalScroll(rememberScrollState())
+            .padding(start = 20.dp, end = 20.dp, top = LocalEdges.current.top + 24.dp, bottom = 24.dp),
+    ) {
+        Words(title, Type.title(), modifier = Modifier.semantics { heading() })
+        if (note.isNotEmpty()) Words(note, Type.body(17), Tone.Quiet, Modifier.padding(top = 10.dp))
+        if (action != null) {
+            Spacer(Modifier.height(24.dp))
+            MainAction(action, Modifier.fillMaxWidth(), onClick = onAction)
+        }
     }
 }

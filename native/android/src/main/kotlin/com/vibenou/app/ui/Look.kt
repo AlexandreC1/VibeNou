@@ -30,6 +30,9 @@ class Look(
     val photo: @Composable (PhotoRef) -> Painter,
     val street: @Composable () -> Painter,
     val decode: (ByteArray) -> ImageBitmap?,
+    val offset: (Long) -> Int,
+    val now: () -> Long,
+    val wholeDay: Boolean = false,
     val reducedMotion: Boolean = false,
 )
 

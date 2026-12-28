@@ -155,7 +155,7 @@ class JoinModel(
     private suspend fun save(now: JoinState) {
         val session = now.session ?: return
         mutable.update { it.copy(busy = true, notice = null) }
-        val profile = now.draft.tidy()
+        val profile = now.draft.tidy().let { if (now.photo != null) it.copy(hasPhoto = true) else it }
         when (val kept = store.save(session.userId, session.email, profile, now.photo, isNew = !now.editing)) {
             is Kept.No -> mutable.update {
                 it.copy(busy = false, notice = if (kept.offline) JoinNotice.Offline else JoinNotice.Unknown)

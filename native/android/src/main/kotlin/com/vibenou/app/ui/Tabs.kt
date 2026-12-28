@@ -1,5 +1,9 @@
 package com.vibenou.app.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
@@ -35,17 +39,19 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.vibenou.core.chat.ChatState
 import com.vibenou.core.me.JoinStep
 import com.vibenou.core.me.MeState
 import com.vibenou.core.me.MyProfile
+import com.vibenou.core.people.Person
 import com.vibenou.core.people.PhotoChoice
-import com.vibenou.core.people.TodayState
+import com.vibenou.core.safety.Blocked
 import com.vibenou.core.text.Language
 
 enum class Tab(val glyph: Glyph) { Today(Glyph.People), Messages(Glyph.Chat), Me(Glyph.Person) }
 
 @Composable
-fun TabBar(current: Tab, onPick: (Tab) -> Unit) {
+fun TabBar(current: Tab, unread: Int = 0, onPick: (Tab) -> Unit) {
     val copy = LocalCopy.current
     Column(Modifier.background(Tone.Page)) {
         Rule()
@@ -60,7 +66,16 @@ fun TabBar(current: Tab, onPick: (Tab) -> Unit) {
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(tab.glyph, tint = ink)
+                    val news = tab == Tab.Messages && unread > 0
+                    Box(if (news) Modifier.semantics { contentDescription = copy.unreadChats(unread) } else Modifier) {
+                        Icon(tab.glyph, tint = ink)
+                        if (news) {
+                            Box(
+                                Modifier.align(Alignment.TopEnd).offset(6.dp, (-3).dp).size(12.dp)
+                                    .background(Tone.Ink, CircleShape).border(2.dp, Tone.Page, CircleShape),
+                            )
+                        }
+                    }
                     val name = when (tab) {
                         Tab.Today -> copy.today
                         Tab.Messages -> copy.messages
@@ -85,25 +100,18 @@ private fun Page(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-fun MessagesScreen(state: TodayState) {
+fun MessagesScreen(state: ChatState, onOpen: (Person) -> Unit) {
     val copy = LocalCopy.current
     Page(copy.messages) {
-        if (state.notes.isEmpty()) {
+        if (state.offline) Words(copy.offlineNow, Type.body(16), Tone.Quiet, Modifier.padding(bottom = 12.dp).semantics { liveRegion = LiveRegionMode.Polite })
+        if (state.waiting.isNotEmpty()) Words(copy.waiting(state.waiting.size), Type.body(16, strong = true), modifier = Modifier.padding(bottom = 12.dp))
+        if (state.chats.isEmpty() && state.waiting.isEmpty() && !state.loading && !state.offline) {
             Words(copy.noMessages, Type.body(19, strong = true), modifier = Modifier.padding(top = 20.dp))
             Words(copy.noMessagesNote, Type.body(17), Tone.Quiet, Modifier.padding(top = 6.dp))
         }
-        state.notes.asReversed().forEach { note ->
-            val person = state.people.firstOrNull { it.id == note.personId } ?: return@forEach
-            Rule()
-            Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
-                Face(person, 56.dp)
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Words(person.name, Type.body(17, strong = true))
-                    Words(note.text, Type.body(17), modifier = Modifier.padding(top = 2.dp))
-                    if (person.isSample) Words(copy.sentSample, Type.body(15), Tone.Quiet, Modifier.padding(top = 6.dp))
-                }
-            }
+        state.chats.forEach { (person, room) ->
+            val last = if (room.lastMine) "${copy.you}: ${room.last}" else room.last
+            ChatRow(person, last, room.lastAt, room.unread > 0) { onOpen(person) }
         }
     }
 }
@@ -120,6 +128,9 @@ fun MeScreen(
     onLanguage: () -> Unit,
     onReload: () -> Unit,
     onAccount: () -> Unit,
+    blocked: List<Blocked> = emptyList(),
+    unblockFailed: Boolean = false,
+    onUnblock: (String) -> Unit = {},
 ) {
     val copy = LocalCopy.current
     val profile = me.profile
@@ -136,7 +147,8 @@ fun MeScreen(
             }
             if (me.unconfirmed) {
                 Spacer(Modifier.height(10.dp))
-                SecondAction(copy.confirmEmail, Modifier.fillMaxWidth(), onClick = onConfirm)
+                Words(copy.confirmFirstNote(me.email), Type.body(16), modifier = Modifier.padding(bottom = 12.dp))
+                MainAction(copy.confirmEmail, Modifier.fillMaxWidth(), onClick = onConfirm)
             }
             Spacer(Modifier.height(10.dp))
         }
@@ -148,6 +160,17 @@ fun MeScreen(
         }
         if (me.saveFailed) {
             Trouble(copy.saveFailed, Modifier.padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
+        }
+        if (blocked.isNotEmpty()) {
+            Section(copy.blockedPeople)
+            blocked.forEach { one ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Words(one.name, Type.body(17), modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(12.dp))
+                    LinkAction(copy.unblock) { onUnblock(one.id) }
+                }
+            }
+            if (unblockFailed) Trouble(copy.unblockFailed, Modifier.padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
         }
         Section(copy.language)
         Row(Modifier.fillMaxWidth().press(onClick = onLanguage).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -198,8 +221,7 @@ private fun Card(profile: MyProfile, photo: ByteArray?, onPart: (JoinStep) -> Un
 @Composable
 fun MyPicture(photo: ByteArray?, modifier: Modifier) {
     val copy = LocalCopy.current
-    val decode = LocalLook.current.decode
-    val picture = remember(photo) { photo?.let(decode) }
+    val picture = decoded(photo)
     if (picture != null) {
         Image(picture, copy.myPhoto, modifier, BiasAlignment(0f, -0.4f), ContentScale.Crop)
     } else {

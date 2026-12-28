@@ -17,7 +17,7 @@ In the preview, sign-in uses the existing Firebase project, while new accounts a
 
 The `lab` build runs the whole joining flow against local Firebase emulators, from the Android emulator:
 
-    cd backend && npx firebase-tools@14 emulators:start --only auth,firestore --project demo-vibenou
+    cd backend && npm ci --prefix functions && npx firebase-tools@14 emulators:start --only auth,firestore,functions --project demo-vibenou
     ./gradlew :android:assembleLab
     python3 scripts/walk.py lab android/build/outputs/apk/lab/android-lab.apk shots
 
@@ -37,8 +37,10 @@ Font: Albert Sans, SIL Open Font License 1.1.
 
 ## Access rules
 
+`backend/functions` picks up to five people a day for each confirmed member, both ways round, and records who was introduced to whom. Profiles, photos and chats open only between people who were introduced. It is not deployed.
+
 `backend/firestore.rules` is the proposed replacement for the rules in the repository root. It is not deployed. Accounts become private to their owner, and members read a separate `profiles` record that holds no email, location or sign-in data.
 
-    cd backend && npm ci && npm test
+    cd backend && npm ci && npm test && npm test --prefix functions
 
 The tests need the Firestore emulator on port 8080.

@@ -5,6 +5,7 @@ import com.vibenou.core.auth.AuthProblem
 import com.vibenou.core.auth.AuthResult
 import com.vibenou.core.auth.Session
 import com.vibenou.core.auth.SessionVault
+import com.vibenou.core.firebase.Firestore
 import com.vibenou.core.me.DraftKeeper
 import com.vibenou.core.me.FirestoreProfileStore
 import com.vibenou.core.me.Gender
@@ -226,7 +227,7 @@ class JoinTest {
             },
         )
         vault.kept = door.session
-        val store = FirestoreProfileStore(http, door, vault, "p", { "ht" })
+        val store = FirestoreProfileStore(Firestore(http, door, vault, "p")) { "ht" }
         val profile = MyProfile("Nadège", 29, "Jakmèl", "Miyami", Gender.Woman, Seeking.Men, setOf(Interest.Sea))
         assertIs<Kept.Yes<Unit>>(store.save("u1", "a@b.ht", profile, null, isNew = true))
         val public = sent.substringAfter("documents/profiles/u1")

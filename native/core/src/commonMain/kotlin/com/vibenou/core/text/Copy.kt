@@ -15,7 +15,7 @@ enum class Language(val code: String, val ownName: String) {
     }
 }
 
-interface Copy : JoinCopy {
+interface Copy : JoinCopy, TalkCopy {
     val meet: String
     val places: List<String>
     val discreet: String
@@ -35,7 +35,6 @@ interface Copy : JoinCopy {
     val send: String
     val sent: String
     val sentSample: String
-    val sendFailed: String
     val written: String
     val passed: String
     val close: String
@@ -78,7 +77,7 @@ fun copyFor(language: Language): Copy = when (language) {
     Language.English -> EnglishCopy
 }
 
-private object KreyolCopy : Copy, JoinCopy by KreyolJoin {
+private object KreyolCopy : Copy, JoinCopy by KreyolJoin, TalkCopy by KreyolTalk {
     override val meet = "Rankontre"
     override val places = listOf("moun Jakmèl.", "moun Okap.", "moun Miyami.", "moun Monreyal.", "moun lakay.")
     override val discreet = "San tout moun pa konnen."
@@ -130,7 +129,6 @@ private object KreyolCopy : Copy, JoinCopy by KreyolJoin {
     override val send = "Voye"
     override val sent = "Li pati."
     override val sentSample = "Sa a se yon pwofil egzanp. Mesaj la rete sou telefòn ou."
-    override val sendFailed = "Mesaj la pa pati. Eseye ankò."
     override val written = "Ou ekri"
     override val close = "Fèmen"
     override val dayDone = "Se tout pou jodi a."
@@ -177,7 +175,7 @@ private object KreyolCopy : Copy, JoinCopy by KreyolJoin {
     }
 }
 
-private object FrenchCopy : Copy, JoinCopy by FrenchJoin {
+private object FrenchCopy : Copy, JoinCopy by FrenchJoin, TalkCopy by FrenchTalk {
     override val meet = "Rencontrez"
     override val places = listOf("des gens de Jacmel.", "des gens du Cap.", "des gens de Miami.", "des gens de Montréal.", "des gens du pays.")
     override val discreet = "Sans que tout le monde le sache."
@@ -229,7 +227,6 @@ private object FrenchCopy : Copy, JoinCopy by FrenchJoin {
     override val send = "Envoyer"
     override val sent = "C’est parti."
     override val sentSample = "C’est un profil d’exemple. Le message reste sur votre téléphone."
-    override val sendFailed = "Le message n’est pas parti. Réessayez."
     override val written = "Vous avez écrit à"
     override val close = "Fermer"
     override val dayDone = "C’est tout pour aujourd’hui."
@@ -276,7 +273,7 @@ private object FrenchCopy : Copy, JoinCopy by FrenchJoin {
     }
 }
 
-private object EnglishCopy : Copy, JoinCopy by EnglishJoin {
+private object EnglishCopy : Copy, JoinCopy by EnglishJoin, TalkCopy by EnglishTalk {
     override val meet = "Meet people"
     override val places = listOf("from Jacmel.", "from Cap-Haïtien.", "from Miami.", "from Montréal.", "from back home.")
     override val discreet = "Without everyone knowing."
@@ -328,7 +325,6 @@ private object EnglishCopy : Copy, JoinCopy by EnglishJoin {
     override val send = "Send"
     override val sent = "It’s on its way."
     override val sentSample = "This is a sample profile. The message stays on your phone."
-    override val sendFailed = "It didn’t send. Try again."
     override val written = "You wrote to"
     override val close = "Close"
     override val dayDone = "That’s everyone for today."

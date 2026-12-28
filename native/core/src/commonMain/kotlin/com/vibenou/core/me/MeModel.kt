@@ -1,6 +1,7 @@
 package com.vibenou.core.me
 
 import com.vibenou.core.auth.AuthGateway
+import com.vibenou.core.auth.AuthResult
 import com.vibenou.core.auth.Session
 import com.vibenou.core.auth.SessionVault
 import com.vibenou.core.people.PhotoChoice
@@ -35,10 +36,11 @@ class MeModel(private val auth: AuthGateway, private val store: ProfileStore, pr
             mutable.update { it.copy(loading = false, unreachable = true) }
             return
         }
-        mutable.update { it.copy(loading = false, profile = kept.value) }
-        val photo = if (kept.value == null) null else (store.photo(session.userId) as? Kept.Yes)?.value
         val confirmed = vault.read()?.let { auth.confirmed(it) }
-        mutable.update { it.copy(photo = photo, unconfirmed = confirmed == false) }
+        if (confirmed == true) (auth.renew(session) as? AuthResult.Success)?.let { vault.write(it.session) }
+        mutable.update { it.copy(loading = false, profile = kept.value, unconfirmed = confirmed == false) }
+        val photo = if (kept.value == null) null else (store.photo(session.userId) as? Kept.Yes)?.value
+        mutable.update { it.copy(photo = photo) }
     }
 
     fun keep(session: Session, profile: MyProfile, photo: MyPhoto?) = mutable.update {

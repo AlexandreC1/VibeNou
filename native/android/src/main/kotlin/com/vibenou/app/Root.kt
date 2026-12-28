@@ -3,6 +3,7 @@ package com.vibenou.app
 import android.animation.ValueAnimator
 import android.graphics.BitmapFactory
 import android.os.Build
+import android.text.format.DateFormat
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -36,13 +37,18 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.vibenou.app.ui.ChatScreen
 import com.vibenou.app.ui.Edges
 import com.vibenou.app.ui.JoinScreen
 import com.vibenou.app.ui.LanguageSheet
@@ -53,6 +59,9 @@ import com.vibenou.app.ui.Look
 import com.vibenou.app.ui.MainAction
 import com.vibenou.app.ui.MeScreen
 import com.vibenou.app.ui.MessagesScreen
+import com.vibenou.app.ui.Notice
+import com.vibenou.app.ui.ProfileScreen
+import com.vibenou.app.ui.SafetySheet
 import com.vibenou.app.ui.SignInScreen
 import com.vibenou.app.ui.Tab
 import com.vibenou.app.ui.TabBar
@@ -61,9 +70,15 @@ import com.vibenou.app.ui.Tone
 import com.vibenou.app.ui.Type
 import com.vibenou.app.ui.Words
 import com.vibenou.app.ui.WriteSheet
+import com.vibenou.core.chat.OpenChat
 import com.vibenou.core.me.JoinNotice
+import com.vibenou.core.me.JoinStep
+import com.vibenou.core.people.Person
 import com.vibenou.core.people.PhotoRef
+import com.vibenou.core.safety.SafetyCase
+import com.vibenou.core.safety.SafetyStep
 import com.vibenou.core.text.copyFor
+import java.util.TimeZone
 import kotlinx.coroutines.launch
 
 private val photos = mapOf(
@@ -85,16 +100,28 @@ fun Root(model: MainViewModel) {
     val language by model.language.collectAsStateWithLifecycle()
     val inside by model.inside.collectAsStateWithLifecycle()
     val joining by model.joining.collectAsStateWithLifecycle()
+    val chat by model.chat.state.collectAsStateWithLifecycle()
+    val today by model.today.state.collectAsStateWithLifecycle()
+    val safety by model.safety.state.collectAsStateWithLifecycle()
+    var viewing by remember { mutableStateOf<Person?>(null) }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(inside, owner) {
+        if (inside) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.stayFresh() }
+    }
     val places = rememberSaveableStateHolder()
     LaunchedEffect(inside) { if (!inside) places.removeState("inside") }
     val still = remember { !ValueAnimator.areAnimatorsEnabled() }
     var picking by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
     val look = remember(still) {
         Look(
             font = albert,
             photo = { painterResource(photos.getValue(it)) },
             street = { painterResource(R.drawable.photo_hillside) },
             decode = { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() },
+            offset = { TimeZone.getDefault().getOffset(it) / 60_000 },
+            now = System::currentTimeMillis,
+            wholeDay = DateFormat.is24HourFormat(context),
             reducedMotion = still,
         )
     }
@@ -108,11 +135,23 @@ fun Root(model: MainViewModel) {
         LocalEdges provides Edges(top, bottom, keyboard),
     ) {
         Box(Modifier.fillMaxSize().background(Tone.Page)) {
+            val open = chat.open
+            val seen = viewing
             when {
                 joining -> Joining(model)
+                inside && seen != null -> {
+                    BackHandler { viewing = null }
+                    ProfileScreen(seen, today.myInterests, today.myPhoto, { model.startSafety(seen) }, { viewing = null })
+                }
+                inside && open != null -> Talking(model, open) { viewing = open.person }
                 inside -> places.SaveableStateProvider("inside") { Inside(model) { picking = true } }
                 else -> Door(model) { picking = true }
             }
+            safety.case?.let { case ->
+                LaunchedEffect(case.step) { if (case.step == SafetyStep.Reported) viewing = null }
+                Guarding(model, case)
+            }
+            LaunchedEffect(safety.blocked.size) { if (safety.blocked.any { it.id == viewing?.id }) viewing = null }
             if (picking) {
                 BackHandler { picking = false }
                 LanguageSheet(language, onPick = { model.setLanguage(it); picking = false }, onDismiss = { picking = false })
@@ -176,6 +215,41 @@ private fun Joining(model: MainViewModel) {
 }
 
 @Composable
+private fun Talking(model: MainViewModel, open: OpenChat, onProfile: () -> Unit) {
+    val me by model.me.state.collectAsStateWithLifecycle()
+    val today by model.today.state.collectAsStateWithLifecycle()
+    BackHandler { model.chat.close() }
+    ChatScreen(
+        chat = open,
+        myPhoto = today.myPhoto,
+        iHavePhoto = me.photo != null || me.profile?.hasPhoto == true,
+        onDraft = model.chat::draft,
+        onSend = model::sendMessage,
+        onOlder = model::olderMessages,
+        onShowPhoto = model::showPhotoHere,
+        onProfile = onProfile,
+        onMore = { model.startSafety(open.person) },
+        onBack = model.chat::close,
+    )
+}
+
+@Composable
+private fun Guarding(model: MainViewModel, case: SafetyCase) {
+    BackHandler { model.safety.stop() }
+    SafetySheet(
+        case = case,
+        onStep = model.safety::go,
+        onHarm = model.safety::harm,
+        onWords = model.safety::words,
+        onWithChat = model.safety::withChat,
+        onAlsoBlock = model.safety::alsoBlock,
+        onBlock = model::block,
+        onReport = model::report,
+        onDismiss = model.safety::stop,
+    )
+}
+
+@Composable
 private fun Inside(model: MainViewModel, onLanguage: () -> Unit) {
     val state by model.today.state.collectAsStateWithLifecycle()
     val me by model.me.state.collectAsStateWithLifecycle()
@@ -183,6 +257,9 @@ private fun Inside(model: MainViewModel, onLanguage: () -> Unit) {
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
+    val copy = LocalCopy.current
+    val chat by model.chat.state.collectAsStateWithLifecycle()
+    val safety by model.safety.state.collectAsStateWithLifecycle()
     val pager = rememberPagerState { state.people.size + 1 }
 
     BackHandler(tab == Tab.Today && pager.currentPage > 0) {
@@ -193,12 +270,26 @@ private fun Inside(model: MainViewModel, onLanguage: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
             when (tab) {
-                Tab.Today -> if (state.failed) {
-                    Failed(model::load)
-                } else if (state.people.isNotEmpty()) {
-                    TodayScreen(state, pager, onWrite = model.today::startWriting, onHideMine = { tab = Tab.Me })
+                Tab.Today -> when {
+                    model.withMembers && me.unreachable -> Failed(model::loadMe)
+                    model.withMembers && me.loading -> Notice(copy.reload, "", null) {}
+                    model.withMembers && me.profile == null ->
+                        Notice(copy.profileFirst, copy.profileFirstNote, copy.makeProfile, model::startJoining)
+                    model.withMembers && me.unconfirmed ->
+                        Notice(copy.confirmFirst, copy.confirmFirstNote(me.email.orEmpty()), copy.confirmEmail, model::confirmEmail)
+                    state.failed -> Failed(model::load)
+                    state.loading && state.people.isEmpty() -> Notice(copy.reload, "", null) {}
+                    state.people.isEmpty() ->
+                        Notice(copy.emptyDay, copy.emptyDayNote, if (model.withMembers) copy.changeSeeking else null) { model.editPart(JoinStep.Seeking) }
+                    else -> TodayScreen(
+                        state, pager, chat.writtenTo,
+                        onWrite = model.today::startWriting,
+                        onOpenChat = model::openChat,
+                        onMore = model::startSafety,
+                        onHideMine = { tab = Tab.Me },
+                    )
                 }
-                Tab.Messages -> MessagesScreen(state)
+                Tab.Messages -> MessagesScreen(chat, model::openChat)
                 Tab.Me -> MeScreen(
                     me = me,
                     photo = state.myPhoto,
@@ -210,16 +301,19 @@ private fun Inside(model: MainViewModel, onLanguage: () -> Unit) {
                     onPhoto = model::setPhoto,
                     onLanguage = onLanguage,
                     onAccount = model::leave,
+                    blocked = safety.blocked,
+                    unblockFailed = safety.unblockFailed,
+                    onUnblock = model::unblock,
                 )
             }
         }
-        TabBar(tab) { tab = it }
+        TabBar(tab, chat.unread) { tab = it }
     }
 
     state.writing?.let { writing ->
         BackHandler { model.today.stopWriting() }
-        LaunchedEffect(writing.sent) {
-            if (writing.sent && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        LaunchedEffect(writing.over) {
+            if (writing.over && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
             }
         }

@@ -1,15 +1,15 @@
 package com.vibenou.core
 
+import com.vibenou.core.me.Kept
+import com.vibenou.core.people.Delivery
 import com.vibenou.core.people.Interest
-import com.vibenou.core.people.LocalNoteSender
 import com.vibenou.core.people.Moment
 import com.vibenou.core.people.NOTE_LIMIT
-import com.vibenou.core.people.Note
-import com.vibenou.core.people.NoteSender
+import com.vibenou.core.people.NoteWriter
 import com.vibenou.core.people.Person
 import com.vibenou.core.people.PhotoChoice
 import com.vibenou.core.people.PromptId
-import com.vibenou.core.people.SampleTodayRepository
+import com.vibenou.core.people.SampleDirectory
 import com.vibenou.core.people.TodayModel
 import com.vibenou.core.people.TodayRepository
 import com.vibenou.core.people.samplePeople
@@ -23,62 +23,70 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+private class Writer(var delivery: Delivery = Delivery.Sent) : NoteWriter {
+    val written = mutableListOf<Triple<String, PromptId?, String>>()
+    override suspend fun write(person: Person, prompt: PromptId?, text: String): Delivery {
+        written += Triple(person.id, prompt, text)
+        return delivery
+    }
+}
+
 class TodayTest {
+    private val samples = SampleDirectory()
+    private val writer = Writer()
+    private fun model(repository: TodayRepository = samples) = TodayModel({ repository }, { samples }, writer)
+
     @Test
     fun loadsPeople() = runTest {
-        val model = TodayModel(SampleTodayRepository(), LocalNoteSender())
+        val model = model()
         model.load()
         assertEquals(5, model.state.value.people.size)
         assertFalse(model.state.value.loading)
     }
 
     @Test
-    fun failureCanBeRetried() = runTest {
-        var broken = true
-        val repository = object : TodayRepository {
-            override suspend fun today(): List<Person> = if (broken) error("down") else samplePeople
-        }
-        val model = TodayModel(repository, LocalNoteSender())
+    fun failureCanBeRetriedAndAnEmptyDayIsNotAFailure() = runTest {
+        var answer: Kept<List<Person>> = Kept.No(offline = true)
+        val model = model(object : TodayRepository {
+            override suspend fun today() = answer
+        })
         model.load()
         assertTrue(model.state.value.failed)
-        broken = false
+        answer = Kept.Yes(emptyList())
         model.load()
         assertFalse(model.state.value.failed)
-        assertEquals(5, model.state.value.people.size)
+        assertTrue(model.state.value.people.isEmpty())
     }
 
     @Test
-    fun sendsOneTrimmedNote() = runTest {
-        val sender = LocalNoteSender()
-        val model = TodayModel(SampleTodayRepository(), sender)
+    fun writesOneTrimmedNote() = runTest {
+        val model = model()
         val person = samplePeople.first()
         model.startWriting(person, PromptId.MakesMeLaugh)
-        assertFalse(model.send())
+        model.send()
         model.edit("  Bonjou  ")
-        assertTrue(model.send())
-        assertFalse(model.send())
-        assertEquals(listOf(Note(person.id, PromptId.MakesMeLaugh, "Bonjou")), sender.notes)
-        assertTrue(person.id in model.state.value.writtenTo)
+        model.send()
+        model.send()
+        assertEquals(listOf(Triple(person.id, PromptId.MakesMeLaugh as PromptId?, "Bonjou")), writer.written)
+        assertEquals(Delivery.Sent, model.state.value.writing?.delivery)
         model.stopWriting()
         assertNull(model.state.value.writing)
     }
 
     @Test
-    fun failedSendKeepsText() = runTest {
-        val model = TodayModel(SampleTodayRepository(), object : NoteSender {
-            override suspend fun send(note: Note) = error("offline")
-        })
+    fun refusedNoteKeepsText() = runTest {
+        writer.delivery = Delivery.Refused
+        val model = model()
         model.startWriting(samplePeople.first(), null)
         model.edit("Bonjou")
-        assertFalse(model.send())
+        model.send()
         assertEquals("Bonjou", model.state.value.writing?.text)
-        assertFalse(model.state.value.writing!!.sent)
-        assertTrue(model.state.value.writing!!.failed)
+        assertFalse(model.state.value.writing!!.over)
     }
 
     @Test
     fun limitsLength() = runTest {
-        val model = TodayModel(SampleTodayRepository(), LocalNoteSender())
+        val model = model()
         model.startWriting(samplePeople.first(), null)
         model.edit("a".repeat(NOTE_LIMIT + 50))
         assertEquals(NOTE_LIMIT, model.state.value.writing?.text?.length)
@@ -86,7 +94,7 @@ class TodayTest {
 
     @Test
     fun myPhotoStartsHidden() {
-        val model = TodayModel(SampleTodayRepository(), LocalNoteSender())
+        val model = model()
         assertEquals(PhotoChoice.Hidden, model.state.value.myPhoto)
         model.setMyPhoto(PhotoChoice.Shown)
         assertEquals(PhotoChoice.Shown, model.state.value.myPhoto)

@@ -37,6 +37,7 @@ jobs:
           java -jar "$RUNNER_TEMP/firestore.jar" --host 127.0.0.1 --port 8080 > "$RUNNER_TEMP/firestore.log" 2>&1 &
           for i in $(seq 40); do curl -s 127.0.0.1:8080 > /dev/null && break; sleep 0.5; done
           npm test
+          npm test --prefix functions
 
   build:
     runs-on: ubuntu-latest
@@ -104,8 +105,10 @@ jobs:
         working-directory: native/backend
         run: |
           python3 -m pip install --quiet --break-system-packages pillow
-          nohup npx --yes firebase-tools@14 emulators:start --only auth,firestore --project demo-vibenou > "$RUNNER_TEMP/server.log" 2>&1 &
-          for i in $(seq 90); do curl -s 127.0.0.1:9099 > /dev/null && curl -s 127.0.0.1:8080 > /dev/null && break; sleep 1; done
+          npm ci --prefix functions --no-audit --no-fund
+          nohup npx --yes firebase-tools@14 emulators:start --only auth,firestore,functions --project demo-vibenou > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 90); do curl -s 127.0.0.1:9099 > /dev/null && curl -s 127.0.0.1:8080 > /dev/null && curl -s 127.0.0.1:5001 > /dev/null && break; sleep 1; done
+          sleep 5
           tail -5 "$RUNNER_TEMP/server.log"
           curl -s 127.0.0.1:8080
 

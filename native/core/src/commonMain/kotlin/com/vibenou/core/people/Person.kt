@@ -25,13 +25,24 @@ sealed interface Moment {
     data class Picture(val photo: PhotoRef) : Moment
 }
 
+sealed interface Picture {
+    data class Sample(val photo: PhotoRef) : Picture
+    data class Here(val bytes: ByteArray) : Picture {
+        override fun equals(other: Any?) = other is Here && other.bytes.contentEquals(bytes)
+        override fun hashCode() = bytes.contentHashCode()
+    }
+    data object Hidden : Picture
+    data object None : Picture
+    data object Waiting : Picture
+}
+
 data class Person(
     val id: String,
     val name: String,
     val age: Int,
     val livesIn: String,
     val from: String,
-    val photo: PhotoRef?,
+    val picture: Picture,
     val moments: List<Moment>,
     val interests: Set<Interest>,
     val isSample: Boolean,

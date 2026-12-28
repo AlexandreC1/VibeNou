@@ -29,6 +29,7 @@ data class MyProfile(
     val interests: Set<Interest> = emptySet(),
     val words: Map<PromptId, String> = emptyMap(),
     val photoChoice: PhotoChoice = PhotoChoice.Hidden,
+    val hasPhoto: Boolean = false,
 )
 
 private val json = Json { ignoreUnknownKeys = true }
@@ -38,11 +39,6 @@ fun encodeProfile(profile: MyProfile): String = json.encodeToString(profile)
 fun decodeProfile(text: String): MyProfile? = runCatching { json.decodeFromString<MyProfile>(text) }.getOrNull()
 
 class MyPhoto(val card: ByteArray, val small: ByteArray)
-
-sealed interface Kept<out T> {
-    data class Yes<T>(val value: T) : Kept<T>
-    data class No(val offline: Boolean) : Kept<Nothing>
-}
 
 interface ProfileStore {
     suspend fun load(userId: String): Kept<MyProfile?>

@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import com.vibenou.core.people.Delivery
 import com.vibenou.core.people.Moment
 import com.vibenou.core.people.NOTE_LIMIT
 import com.vibenou.core.people.Writing
@@ -79,7 +80,7 @@ fun WriteSheet(
 ) {
     val copy = LocalCopy.current
     Sheet(onDismiss) {
-        if (writing.sent) {
+        if (writing.over) {
             Sent(writing, onDismiss)
             return@Sheet
         }
@@ -89,6 +90,7 @@ fun WriteSheet(
             Words(said.answer, Type.body(17), modifier = Modifier.padding(top = 2.dp))
         }
         Words(copy.answerHint, Type.body(16, strong = true), modifier = Modifier.padding(top = 18.dp, bottom = 6.dp))
+        val refused = writing.delivery == Delivery.Refused
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { if (focusOnStart) focus.requestFocus() }
         BasicTextField(
@@ -101,7 +103,7 @@ fun WriteSheet(
             decorationBox = { inner ->
                 Box(
                     Modifier.fillMaxWidth()
-                        .border(2.dp, if (writing.failed) Tone.Alert else Tone.Ink, RoundedCornerShape(12.dp))
+                        .border(2.dp, if (refused) Tone.Alert else Tone.Ink, RoundedCornerShape(12.dp))
                         .heightIn(min = 112.dp)
                         .padding(14.dp),
                 ) { inner() }
@@ -109,7 +111,7 @@ fun WriteSheet(
         )
         val left = NOTE_LIMIT - writing.text.length
         if (left < 60) Words(left.toString(), Type.body(15), Tone.Quiet, Modifier.padding(top = 6.dp))
-        if (writing.failed) Trouble(copy.sendFailed, Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite })
+        if (refused) Trouble(copy.gone, Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite })
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SecondAction(copy.close, Modifier.weight(0.4f), onClick = onDismiss)
             MainAction(copy.send, Modifier.weight(0.6f), enabled = writing.canSend, onClick = onSend)
@@ -120,10 +122,15 @@ fun WriteSheet(
 @Composable
 private fun Sent(writing: Writing, onDismiss: () -> Unit) {
     val copy = LocalCopy.current
+    val waiting = writing.delivery == Delivery.Waiting
     Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
         Icon(Glyph.Check, size = 36.dp)
-        Words(copy.sent, Type.title(), modifier = Modifier.padding(top = 10.dp))
-        if (writing.person.isSample) Words(copy.sentSample, Type.body(17), Tone.Quiet, Modifier.padding(top = 6.dp))
+        Words(if (waiting) copy.willLeave else copy.sent, Type.title(), modifier = Modifier.padding(top = 10.dp))
+        val note = when {
+            writing.person.isSample -> copy.sentSample
+            else -> copy.writeAgain(writing.person.name)
+        }
+        Words(note, Type.body(17), Tone.Quiet, Modifier.padding(top = 6.dp))
     }
     Spacer(Modifier.height(22.dp))
     MainAction(copy.close, Modifier.fillMaxWidth(), onClick = onDismiss)
