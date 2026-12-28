@@ -18,6 +18,12 @@ interface JoinCopy {
     val livesIn: String
     val livesInNote: String
     val iAm: String
+    val myNameIs: String
+    val iHave: String
+    val years: String
+    val iComeFrom: String
+    val iLiveIn: String
+    val iLike: String
     val seeking: String
     val notShown: String
     val addPhoto: String
@@ -57,6 +63,12 @@ internal object KreyolJoin : JoinCopy {
     override val livesIn = "Kote ou rete kounye a"
     override val livesInNote = "Yon vil oswa yon komin sifi. Pa mete adrès ou."
     override val iAm = "Mwen se"
+    override val myNameIs = "Mwen rele"
+    override val iHave = "Mwen gen"
+    override val years = "an"
+    override val iComeFrom = "Mwen soti"
+    override val iLiveIn = "Mwen rete"
+    override val iLike = "Mwen renmen"
     override val seeking = "Mwen vle rankontre"
     override val notShown = "Repons sa yo pa parèt sou pwofil ou."
     override val addPhoto = "Chwazi yon foto"
@@ -139,6 +151,12 @@ internal object FrenchJoin : JoinCopy {
     override val livesIn = "Où vous vivez maintenant"
     override val livesInNote = "Une ville ou une commune suffit. Ne mettez pas votre adresse."
     override val iAm = "Je suis"
+    override val myNameIs = "Je m’appelle"
+    override val iHave = "J’ai"
+    override val years = "ans"
+    override val iComeFrom = "Je viens de"
+    override val iLiveIn = "J’habite à"
+    override val iLike = "J’aime"
     override val seeking = "Je veux rencontrer"
     override val notShown = "Ces réponses n’apparaissent pas sur votre profil."
     override val addPhoto = "Choisir une photo"
@@ -221,6 +239,12 @@ internal object EnglishJoin : JoinCopy {
     override val livesIn = "Where you live now"
     override val livesInNote = "A town or commune is enough. Don’t enter your address."
     override val iAm = "I am"
+    override val myNameIs = "My name is"
+    override val iHave = "I’m"
+    override val years = "years old"
+    override val iComeFrom = "I’m from"
+    override val iLiveIn = "I live in"
+    override val iLike = "I like"
     override val seeking = "I want to meet"
     override val notShown = "These answers don’t appear on your profile."
     override val addPhoto = "Choose a photo"

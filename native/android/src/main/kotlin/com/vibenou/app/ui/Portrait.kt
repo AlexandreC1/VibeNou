@@ -58,15 +58,18 @@ val Picture.isVisible: Boolean get() = this is Picture.Sample || this is Picture
 @Composable
 fun Face(person: Person, side: Dp, modifier: Modifier = Modifier) {
     val copy = LocalCopy.current
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(8.dp)
     if (person.picture.isVisible) {
         Portrait(person.picture, null, modifier.size(side).clip(shape))
     } else {
         val hidden = person.picture == Picture.Hidden
-        Box(
-            modifier.size(side).background(Tone.Soft, shape)
-                .semantics { contentDescription = if (hidden) copy.photoHidden else copy.noPhoto },
-            contentAlignment = Alignment.Center,
-        ) { Icon(if (hidden) Glyph.Lock else Glyph.Person, tint = Tone.Quiet, size = side * 0.4f) }
+        val said = Modifier.semantics { contentDescription = if (hidden) copy.photoHidden else copy.noPhoto }
+        if (hidden) {
+            Envelope(modifier.size(side).clip(shape).then(said), Glyph.Lock, side * 0.36f, 0.54f)
+        } else {
+            Box(modifier.size(side).background(Tone.Soft, shape).then(said), contentAlignment = Alignment.Center) {
+                Icon(Glyph.Person, tint = Tone.Quiet, size = side * 0.4f)
+            }
+        }
     }
 }

@@ -22,8 +22,8 @@ android {
         applicationId = "com.vibenou.vibenou"
         minSdk = 26
         targetSdk = 36
-        versionCode = 100
-        versionName = "2.0.0-preview1"
+        versionCode = 101
+        versionName = "2.0.0-preview2"
         buildConfigField("String", "FIREBASE_KEY", "\"$firebaseKey\"")
         buildConfigField("String", "LAB", "\"\"")
         listOf("PUSH_APP", "PUSH_PROJECT", "PUSH_SENDER").forEach { buildConfigField("String", it, "\"\"") }

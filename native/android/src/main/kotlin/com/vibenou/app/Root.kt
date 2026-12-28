@@ -1,6 +1,7 @@
 package com.vibenou.app
 
 import android.Manifest
+import android.app.Activity
 import android.animation.ValueAnimator
 import android.content.ClipData
 import android.content.ClipDescription
@@ -20,16 +21,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.pager.rememberPagerState
@@ -51,7 +48,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,11 +60,11 @@ import com.vibenou.app.ui.Edges
 import com.vibenou.app.ui.JoinScreen
 import com.vibenou.app.ui.LanguageSheet
 import com.vibenou.app.ui.LeaveScreen
+import com.vibenou.app.ui.LocalBars
 import com.vibenou.app.ui.LocalCopy
 import com.vibenou.app.ui.LocalEdges
 import com.vibenou.app.ui.LocalLook
 import com.vibenou.app.ui.Look
-import com.vibenou.app.ui.MainAction
 import com.vibenou.app.ui.MeScreen
 import com.vibenou.app.ui.MessagesScreen
 import com.vibenou.app.ui.Notice
@@ -79,8 +76,6 @@ import com.vibenou.app.ui.Tab
 import com.vibenou.app.ui.TabBar
 import com.vibenou.app.ui.TodayScreen
 import com.vibenou.app.ui.Tone
-import com.vibenou.app.ui.Type
-import com.vibenou.app.ui.Words
 import com.vibenou.app.ui.WriteSheet
 import com.vibenou.core.auth.StepPage
 import com.vibenou.core.auth.StepState
@@ -104,11 +99,12 @@ private val photos = mapOf(
     PhotoRef.PortSalut to R.drawable.photo_port_salut,
 )
 
-private val albert = FontFamily(
-    Font(R.font.albert_regular, FontWeight.Normal),
-    Font(R.font.albert_semibold, FontWeight.SemiBold),
-    Font(R.font.albert_bold, FontWeight.Bold),
+private val letter = FontFamily(
+    Font(R.font.letter_medium, FontWeight.Normal),
+    Font(R.font.letter_bold, FontWeight.Bold),
 )
+
+private val handwriting = FontFamily(Font(R.font.pen, FontWeight.Normal))
 
 @Composable
 fun Root(model: MainViewModel) {
@@ -135,7 +131,8 @@ fun Root(model: MainViewModel) {
     val context = LocalContext.current
     val look = remember(still) {
         Look(
-            font = albert,
+            font = letter,
+            pen = handwriting,
             photo = { painterResource(photos.getValue(it)) },
             street = { painterResource(R.drawable.photo_hillside) },
             decode = { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() },
@@ -149,7 +146,18 @@ fun Root(model: MainViewModel) {
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val keyboard = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
 
+    val view = LocalView.current
+    val bars = remember(view) {
+        val control = (context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view) }
+        val set: (Boolean, Boolean) -> Unit = { lightTop, lightBottom ->
+            control?.isAppearanceLightStatusBars = !lightTop
+            control?.isAppearanceLightNavigationBars = !lightBottom
+        }
+        set
+    }
+
     CompositionLocalProvider(
+        LocalBars provides bars,
         LocalLook provides look,
         LocalCopy provides copyFor(language),
         LocalEdges provides Edges(top, bottom, keyboard),
@@ -363,6 +371,8 @@ private fun Inside(model: MainViewModel, onAlerts: () -> Unit, onLanguage: () ->
     }
     BackHandler(tab != Tab.Today) { tab = Tab.Today }
 
+    val meeting = !model.withMembers || (!me.unreachable && !me.loading && me.profile != null && !me.unconfirmed)
+    val night = tab == Tab.Today && (!meeting || state.failed || state.people.isEmpty() || pager.currentPage >= state.people.size)
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
             when (tab) {
@@ -370,13 +380,13 @@ private fun Inside(model: MainViewModel, onAlerts: () -> Unit, onLanguage: () ->
                     model.withMembers && me.unreachable -> Failed(model::loadMe)
                     model.withMembers && me.loading -> Notice(copy.reload, "", null) {}
                     model.withMembers && me.profile == null ->
-                        Notice(copy.profileFirst, copy.profileFirstNote, copy.makeProfile, model::startJoining)
+                        Notice(copy.profileFirst, copy.profileFirstNote, copy.makeProfile, onAction = model::startJoining)
                     model.withMembers && me.unconfirmed ->
-                        Notice(copy.confirmFirst, copy.confirmFirstNote(me.email.orEmpty()), copy.confirmEmail, model::confirmEmail)
+                        Notice(copy.confirmFirst, copy.confirmFirstNote(me.email.orEmpty()), copy.confirmEmail, onAction = model::confirmEmail)
                     state.failed -> Failed(model::load)
                     state.loading && state.people.isEmpty() -> Notice(copy.reload, "", null) {}
                     state.people.isEmpty() ->
-                        Notice(copy.emptyDay, copy.emptyDayNote, if (model.withMembers) copy.changeSeeking else null) { model.editPart(JoinStep.Seeking) }
+                        Notice(copy.emptyDay, copy.emptyDayNote, if (model.withMembers) copy.changeSeeking else null, byHand = true) { model.editPart(JoinStep.Seeking) }
                     else -> TodayScreen(
                         state, pager, chat.writtenTo,
                         onWrite = model.today::startWriting,
@@ -416,7 +426,7 @@ private fun Inside(model: MainViewModel, onAlerts: () -> Unit, onLanguage: () ->
                 )
             }
         }
-        TabBar(tab, chat.unread) { tab = it }
+        TabBar(tab, chat.unread, night) { tab = it }
     }
 
     state.writing?.let { writing ->
@@ -438,9 +448,5 @@ private fun Inside(model: MainViewModel, onAlerts: () -> Unit, onLanguage: () ->
 @Composable
 private fun Failed(onRetry: () -> Unit) {
     val copy = LocalCopy.current
-    Column(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = LocalEdges.current.top + 24.dp)) {
-        Words(copy.loadFailed, Type.title())
-        Spacer(Modifier.height(20.dp))
-        MainAction(copy.tryAgain, Modifier.fillMaxWidth(), onClick = onRetry)
-    }
+    Notice(copy.loadFailed, "", copy.tryAgain, onAction = onRetry)
 }

@@ -16,7 +16,7 @@ val samplePeople: List<Person> = listOf(
         age = 29,
         livesIn = "Petyonvil",
         from = "Jakmèl",
-        picture = Picture.Sample(PhotoRef.Window),
+        picture = Picture.Sample(PhotoRef.Braids),
         moments = listOf(
             Moment.Words(PromptId.MakesMeLaugh, "Manman m k ap fè vwa matant mwen nan telefòn."),
             Moment.Words(PromptId.MySunday, "Kafe nwa, radyo a ba, epi pèsonn pa rele m anvan dizè."),
@@ -44,7 +44,7 @@ val samplePeople: List<Person> = listOf(
         age = 31,
         livesIn = "Miyami",
         from = "Pòsali",
-        picture = Picture.Sample(PhotoRef.Braids),
+        picture = Picture.Sample(PhotoRef.Window),
         moments = listOf(
             Moment.Words(PromptId.TakeYouThere, "Pòsali, anba pye bwa pentire yo, anvan solèy la cho."),
             Moment.Picture(PhotoRef.PortSalut),

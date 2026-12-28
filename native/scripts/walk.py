@@ -183,7 +183,7 @@ def ask(url):
 
 
 def answers(name):
-    tap("Non ou")
+    tap("Mwen rele")
     for text in (name, "17", "Okay", "Miyami"):
         sh(f"input text {text}")
         time.sleep(0.6)
@@ -193,7 +193,7 @@ def answers(name):
         time.sleep(0.8)
     expect("Fòk ou gen 18 an pou w sèvi ak VibeNou.")
     shot("31-too-young")
-    tap("Laj ou")
+    tap("Mwen gen")
     sh("input keyevent 123 67 67")
     sh("input text 31")
     time.sleep(0.8)
@@ -271,6 +271,7 @@ def lab():
     people = call(f"{DATA}/users")[1]["documents"]
     nadia = [one["name"].rsplit("/", 1)[1] for one in people if one["fields"]["name"]["stringValue"] == "Nadia"][0]
 
+    reach("Reponn sa a")
     tap("Reponn sa a")
     time.sleep(1.5)
     sh("input text 'Bonjou%sRalph'")
@@ -356,8 +357,8 @@ def lab():
     same("or read the old chat", ralph.messages(nadia)[0], 403)
     same("or open her profile", ralph.get(f"profiles/{nadia}")[0], 403)
     tap("Pwofil mwen", last=True)
-    swipe_up()
-    expect("Moun ou bloke")
+    reach("Moun ou bloke")
+    reach("Debloke")
     shot("49-blocked")
     tap("Debloke", wait=3)
     tap("Mesaj", last=True)
@@ -368,10 +369,11 @@ def lab():
     swipe_down()
     expect("Nadia, 31 an")
     shot("50-my-profile")
+    reach("Sa m renmen")
     tap("Sa m renmen")
     tap("Kwizin")
     tap("Anrejistre", wait=3)
-    expect("konpa, danse, kwizin")
+    reach("konpa, danse, kwizin")
     check_stored(nadia)
     alerts(ralph, nadia)
     spare = second_step(ralph, nadia)
@@ -648,6 +650,7 @@ def preview():
     shot("06-nadege")
     swipe_up()
     shot("07-nadege-words")
+    reach("Reponn sa a")
     tap("Reponn sa a")
     time.sleep(1.5)
     sh("input text 'Manman%sm%smenm%sjan!'")
@@ -674,12 +677,14 @@ def preview():
     shot("16-messages")
     tap("Pwofil mwen", last=True)
     expect("Kiyès ki wè foto m")
+    reach("Tout moun mwen parèt devan yo")
     tap("Tout moun mwen parèt devan yo")
     shot("17-my-profile")
     sh(f"am force-stop {APP}")
     launch(clear=False)
     tap("Gade san kont", wait=2)
     tap("Pase", wait=1.4)
+    reach("Ou ka kache pa w tou")
     tap("Ou ka kache pa w tou")
     expect("Kiyès ki wè foto m")
     say("ok photo choice kept after restart")

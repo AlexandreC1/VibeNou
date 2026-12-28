@@ -5,10 +5,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,16 +26,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import com.vibenou.core.people.Interest
@@ -63,26 +67,46 @@ fun TodayScreen(
     val scope = rememberCoroutineScope()
     val go: (Int) -> Unit = { page ->
         scope.launch {
-            if (still) pager.scrollToPage(page) else pager.animateScrollToPage(page, animationSpec = tween(320, easing = FastOutSlowInEasing))
+            if (still) pager.scrollToPage(page) else pager.animateScrollToPage(page, animationSpec = tween(380, easing = FastOutSlowInEasing))
         }
     }
+    val person = state.people.getOrNull(pager.currentPage)
+    var past by remember { mutableStateOf(false) }
     Column(modifier.fillMaxSize().background(Tone.Page)) {
-        val person = state.people.getOrNull(pager.currentPage)
-        Top(person, pager.currentPage, state.people.size, onMore) { go(pager.currentPage - 1) }
-        HorizontalPager(pager, Modifier.weight(1f)) { page ->
-            val shown = state.people.getOrNull(page)
-            if (shown != null) {
-                val answer: ((PromptId) -> Unit)? = if (shown.id in writtenTo) null else { prompt -> onWrite(shown, prompt) }
-                Profile(shown, state.myInterests, state.myPhoto, answer, onHideMine)
+        Box(Modifier.weight(1f)) {
+            HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
+                val shown = state.people.getOrNull(page)
+                val here = page == pager.currentPage
+                if (shown != null) {
+                    val answer: ((PromptId) -> Unit)? = if (shown.id in writtenTo) null else { prompt -> onWrite(shown, prompt) }
+                    Profile(shown, state.myInterests, state.myPhoto, answer, onHideMine, active = here, onPast = { past = it })
+                } else {
+                    DayDone(state, writtenTo, onOpen = go)
+                }
+            }
+            if (person != null) {
+                val light = person.picture.isVisible && !past
+                Bars(lightTop = light)
+                PageTop(light, past) {
+                    if (pager.currentPage > 0) IconAction(Glyph.Back, copy.back) { go(pager.currentPage - 1) } else Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                        Words(copy.position(pager.currentPage + 1, state.people.size), Type.control(16, cap = 1.4f), maxLines = 1)
+                        if (person.isSample) Words(copy.sample, Type.control(13, cap = 1.5f), maxLines = 1)
+                    }
+                    IconAction(Glyph.More, copy.more) { onMore(person) }
+                }
             } else {
-                DayDone(state, writtenTo, onOpen = go)
+                Night {
+                    Box(Modifier.padding(start = 6.dp, top = LocalEdges.current.top + 4.dp)) {
+                        IconAction(Glyph.Back, copy.back) { go(pager.currentPage - 1) }
+                    }
+                }
             }
         }
         if (person != null) {
-            Rule()
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp).height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 SecondAction(copy.pass, Modifier.weight(0.36f).fillMaxHeight()) { go(pager.currentPage + 1) }
                 if (person.id in writtenTo) {
@@ -101,38 +125,33 @@ fun TodayScreen(
 }
 
 @Composable
-fun ProfileScreen(person: Person, mine: Set<Interest>, myPhoto: PhotoChoice, onMore: () -> Unit, onBack: () -> Unit) {
-    val copy = LocalCopy.current
-    Column(Modifier.fillMaxSize().background(Tone.Page).padding(bottom = LocalEdges.current.bottom)) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = LocalEdges.current.top).heightIn(min = 56.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconAction(Glyph.Back, copy.back, onClick = onBack)
-            Words(person.name, Type.control(18, cap = 1.4f), modifier = Modifier.weight(1f), maxLines = 1)
-            IconAction(Glyph.More, copy.more, onClick = onMore)
+fun PageTop(light: Boolean, solid: Boolean, content: @Composable RowScope.() -> Unit) {
+    val row: @Composable () -> Unit = {
+        Column(if (solid) Modifier.background(Tone.Page) else Modifier) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = LocalEdges.current.top).heightIn(min = 56.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = content,
+            )
+            if (solid) Rule()
         }
-        Profile(person, mine, myPhoto, onAnswer = null, onHideMine = onBack)
     }
+    if (light) Night(row) else row()
 }
 
 @Composable
-private fun Top(person: Person?, page: Int, total: Int, onMore: (Person) -> Unit, onBack: () -> Unit) {
+fun ProfileScreen(person: Person, mine: Set<Interest>, myPhoto: PhotoChoice, onMore: () -> Unit, onBack: () -> Unit) {
     val copy = LocalCopy.current
-    Row(
-        Modifier.fillMaxWidth().padding(start = if (page > 0) 6.dp else 20.dp, end = 6.dp, top = LocalEdges.current.top).heightIn(min = 56.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (page > 0) IconAction(Glyph.Back, copy.back, onClick = onBack)
-        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-            if (person != null) {
-                Words(copy.position(page + 1, total), Type.control(16, cap = 1.4f), maxLines = 1)
-                if (person.isSample) Words(copy.sample, Type.control(13, cap = 1.5f), Tone.Quiet, maxLines = 1)
-            } else {
-                Words(copy.today, Type.control(16, cap = 1.4f))
-            }
+    var past by remember { mutableStateOf(false) }
+    val light = person.picture.isVisible && !past
+    Bars(lightTop = light)
+    Box(Modifier.fillMaxSize().background(Tone.Page).padding(bottom = LocalEdges.current.bottom)) {
+        Profile(person, mine, myPhoto, onAnswer = null, onHideMine = onBack, onPast = { past = it })
+        PageTop(light, past) {
+            IconAction(Glyph.Back, copy.back, onClick = onBack)
+            Words(if (past) person.name else "", Type.control(18, cap = 1.4f), modifier = Modifier.weight(1f), maxLines = 1)
+            IconAction(Glyph.More, copy.more, onClick = onMore)
         }
-        if (person != null) IconAction(Glyph.More, copy.more) { onMore(person) }
     }
 }
 
@@ -144,30 +163,39 @@ fun Profile(
     onAnswer: ((PromptId) -> Unit)?,
     onHideMine: () -> Unit,
     scrolled: Int = 0,
+    active: Boolean = true,
+    onPast: (Boolean) -> Unit = {},
 ) {
     val copy = LocalCopy.current
-    val scale = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val both = sharedInterests(mine, person.interests)
-        val words = (if (both.isEmpty()) 206.dp else 236.dp) * scale
-        val room: Dp = (maxHeight - words).coerceIn(184.dp, maxWidth / 0.94f)
-        val plain = minOf(room, maxWidth / 1.5f)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(scrolled))) {
-            if (person.picture.isVisible) {
-                Portrait(person.picture, copy.photoOf(person.name), Modifier.fillMaxWidth().height(room))
-            } else {
-                NoPhoto(person, plain, myPhoto, onHideMine)
+        val large = largeText()
+        val words = if (large) 330.dp else 188.dp
+        val least = if (person.picture.isVisible) 200.dp else if (large) 310.dp else 260.dp
+        val height = (maxHeight - words).coerceIn(least, maxWidth * 1.5f)
+        val scroll = rememberScrollState(scrolled)
+        val edge = with(LocalDensity.current) { (height - LocalEdges.current.top - 56.dp).toPx() }
+        val past by remember(edge) { derivedStateOf { scroll.value > edge } }
+        LaunchedEffect(past, active) { if (active) onPast(past) }
+        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+            Cover(person.picture, copy.photoOf(person.name), height) {
+                Signature(person.name, person.age)
+                Words(copy.place(person.from, person.livesIn), Type.body(18, strong = true))
+                if (both.isNotEmpty()) Words(copy.bothLike(both), Type.body(17), modifier = Modifier.padding(top = 1.dp))
             }
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 20.dp)) {
-                Words(copy.age(person.name, person.age), Type.title(), modifier = Modifier.semantics { heading() })
-                Fact(Glyph.Place, copy.place(person.from, person.livesIn), Modifier.padding(top = 8.dp))
-                if (both.isNotEmpty()) Fact(Glyph.Heart, copy.bothLike(both), Modifier.padding(top = 6.dp))
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 20.dp)) {
+                if (!person.picture.isVisible) NoPhoto(person, myPhoto, onHideMine)
+                var first = true
                 person.moments.forEach { moment ->
                     when (moment) {
-                        is Moment.Words -> Said(moment, onAnswer?.let { answer -> { answer(moment.prompt) } })
+                        is Moment.Words -> {
+                            val writing = if (first) rememberWriting(person.id, moment.answer.length, active) else 1f
+                            Said(moment, writing, onAnswer?.let { answer -> { answer(moment.prompt) } })
+                            first = false
+                        }
                         is Moment.Picture -> Photo(
                             moment.photo, copy.photoOf(person.name),
-                            Modifier.padding(top = 14.dp).fillMaxWidth().height(250.dp).clip(RoundedCornerShape(14.dp)),
+                            Modifier.padding(top = 6.dp, bottom = 20.dp).fillMaxWidth().height(280.dp).clip(RoundedCornerShape(6.dp)),
                         )
                     }
                 }
@@ -177,36 +205,20 @@ fun Profile(
 }
 
 @Composable
-private fun NoPhoto(person: Person, least: Dp, mine: PhotoChoice, onHideMine: () -> Unit) {
+private fun NoPhoto(person: Person, mine: PhotoChoice, onHideMine: () -> Unit) {
     val copy = LocalCopy.current
     val hidden = person.picture == Picture.Hidden
-    Column(
-        Modifier.fillMaxWidth().background(Tone.Soft).heightIn(min = least).padding(horizontal = 32.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(if (hidden) Glyph.Lock else Glyph.Person, size = 28.dp)
-        Words(if (hidden) copy.hides(person.name) else copy.noPhoto, Type.body(19, strong = true).copy(textAlign = TextAlign.Center), modifier = Modifier.padding(top = 10.dp))
-        if (hidden) Words(copy.showsLater, Type.body(16).copy(textAlign = TextAlign.Center), Tone.Quiet, Modifier.padding(top = 4.dp))
-        if (hidden && mine == PhotoChoice.Shown) LinkAction(copy.hideMineToo, onClick = onHideMine)
-    }
+    Words(if (hidden) copy.hides(person.name) else copy.noPhoto, Type.body(18, strong = true))
+    if (hidden) Words(copy.showsLater, Type.body(17), Tone.Quiet, Modifier.padding(top = 2.dp))
+    if (hidden && mine == PhotoChoice.Shown) LinkAction(copy.hideMineToo, onClick = onHideMine)
+    Spacer(Modifier.height(18.dp))
 }
 
 @Composable
-private fun Fact(glyph: Glyph, text: String, modifier: Modifier) {
-    Row(modifier) {
-        Icon(glyph, Modifier.padding(top = 2.dp), Tone.Quiet, 20.dp)
-        Spacer(Modifier.width(8.dp))
-        Words(text, Type.body(17))
-    }
-}
-
-@Composable
-private fun Said(moment: Moment.Words, onAnswer: (() -> Unit)?) {
+private fun Said(moment: Moment.Words, writing: Float, onAnswer: (() -> Unit)?) {
     val copy = LocalCopy.current
-    Rule(Modifier.padding(top = 16.dp))
-    Words(copy.prompt(moment.prompt), Type.body(15, strong = true), Tone.Quiet, Modifier.padding(top = 14.dp))
-    Words(moment.answer, Type.said(), modifier = Modifier.padding(top = 4.dp))
+    Words(copy.prompt(moment.prompt), Type.body(16, strong = true), Tone.Quiet)
+    Quoted(moment.answer, written = writing)
     if (onAnswer != null) Row(
         Modifier.press(onClick = onAnswer).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -215,31 +227,28 @@ private fun Said(moment: Moment.Words, onAnswer: (() -> Unit)?) {
         Spacer(Modifier.width(8.dp))
         Words(copy.answer, Type.body(16, strong = true).copy(textDecoration = TextDecoration.Underline))
     }
+    Spacer(Modifier.height(16.dp))
 }
 
 @Composable
 fun DayDone(state: TodayState, writtenTo: Set<String>, onOpen: (Int) -> Unit) {
     val copy = LocalCopy.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        Words(copy.dayDone, Type.title(30), modifier = Modifier.padding(top = 12.dp).semantics { heading() })
-        Words(copy.dayDoneNote, Type.body(17), Tone.Quiet, Modifier.padding(top = 8.dp, bottom = 14.dp))
+    Scene(copy.dayDone, copy.dayDoneNote, byHand = true) {
+        Spacer(Modifier.height(14.dp))
         state.people.forEachIndexed { index, person ->
-            Rule()
             Row(
-                Modifier.fillMaxWidth().press { onOpen(index) }.padding(vertical = 10.dp),
+                Modifier.fillMaxWidth().press { onOpen(index) }.padding(vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Face(person, 56.dp)
+                Face(person, 60.dp)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Words(copy.age(person.name, person.age), Type.body(17, strong = true))
+                    Words(copy.age(person.name, person.age), Type.body(18, strong = true))
                     val wrote = person.id in writtenTo
                     Words(if (wrote) "${copy.written} ${person.name}" else copy.passed, Type.body(16), if (wrote) Tone.Ink else Tone.Quiet)
                 }
                 if (person.id in writtenTo) Icon(Glyph.Chat, size = 20.dp)
             }
         }
-        Rule()
-        Spacer(Modifier.height(20.dp))
     }
 }

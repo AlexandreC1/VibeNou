@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -63,6 +64,7 @@ private fun Task(
         focus.clearFocus()
         scroll.scrollTo(0)
     }
+    Bars()
     Column(Modifier.fillMaxSize().background(Tone.Page).padding(bottom = maxOf(edges.bottom, edges.keyboard))) {
         Row(
             Modifier.fillMaxWidth().padding(start = if (onBack != null) 6.dp else 20.dp, end = 20.dp, top = edges.top).heightIn(min = 56.dp),
@@ -75,7 +77,6 @@ private fun Task(
             Words(title, Type.title(), modifier = Modifier.semantics { heading() })
             content()
         }
-        Rule()
         Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
             if (notice != null) {
                 Trouble(copy.proof(notice), Modifier.padding(bottom = 12.dp).semantics { liveRegion = LiveRegionMode.Polite })
@@ -232,7 +233,7 @@ private fun Slab(rows: List<List<String>>) {
     Column(Modifier.fillMaxWidth().background(Tone.Soft, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 12.dp)) {
         rows.forEach { row ->
             Row(Modifier.fillMaxWidth()) {
-                row.forEach { Words(it, Type.body(18, strong = true), modifier = Modifier.weight(1f).padding(vertical = 4.dp)) }
+                row.forEach { Words(it, Type.body(17, strong = true).copy(fontFamily = FontFamily.Monospace), modifier = Modifier.weight(1f).padding(vertical = 4.dp)) }
             }
         }
     }

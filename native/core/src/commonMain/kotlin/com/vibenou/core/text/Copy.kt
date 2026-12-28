@@ -16,9 +16,7 @@ enum class Language(val code: String, val ownName: String) {
 }
 
 interface Copy : JoinCopy, TalkCopy, GuardCopy {
-    val meet: String
-    val places: List<String>
-    val discreet: String
+    val promise: String
     val email: String
     val password: String
     val show: String
@@ -78,9 +76,7 @@ fun copyFor(language: Language): Copy = when (language) {
 }
 
 private object KreyolCopy : Copy, JoinCopy by KreyolJoin, TalkCopy by KreyolTalk, GuardCopy by KreyolGuard {
-    override val meet = "Rankontre"
-    override val places = listOf("moun Jakmèl.", "moun Okap.", "moun Miyami.", "moun Monreyal.", "moun lakay.")
-    override val discreet = "San tout moun pa konnen."
+    override val promise = "Se ou ki deside\nkiyès ki wè w."
     override val passed = "Ou te pase"
     override val today = "Jodi a"
     override val messages = "Mesaj"
@@ -177,9 +173,7 @@ private object KreyolCopy : Copy, JoinCopy by KreyolJoin, TalkCopy by KreyolTalk
 }
 
 private object FrenchCopy : Copy, JoinCopy by FrenchJoin, TalkCopy by FrenchTalk, GuardCopy by FrenchGuard {
-    override val meet = "Rencontrez"
-    override val places = listOf("des gens de Jacmel.", "des gens du Cap.", "des gens de Miami.", "des gens de Montréal.", "des gens du pays.")
-    override val discreet = "Sans que tout le monde le sache."
+    override val promise = "C’est vous qui décidez\nqui vous voit."
     override val passed = "Vous avez passé"
     override val today = "Aujourd’hui"
     override val messages = "Messages"
@@ -276,9 +270,7 @@ private object FrenchCopy : Copy, JoinCopy by FrenchJoin, TalkCopy by FrenchTalk
 }
 
 private object EnglishCopy : Copy, JoinCopy by EnglishJoin, TalkCopy by EnglishTalk, GuardCopy by EnglishGuard {
-    override val meet = "Meet people"
-    override val places = listOf("from Jacmel.", "from Cap-Haïtien.", "from Miami.", "from Montréal.", "from back home.")
-    override val discreet = "Without everyone knowing."
+    override val promise = "You decide\nwho sees you."
     override val passed = "You passed"
     override val today = "Today"
     override val messages = "Messages"

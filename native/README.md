@@ -39,7 +39,7 @@ All from Unsplash under the Unsplash License.
 - Moto in Saint-Marc: Claudia Altamimi, unsplash.com/photos/Nx08zG4L0H8
 - Port-Salut: Claudia Altamimi, unsplash.com/photos/y0u6nf6BA1s
 
-Font: Albert Sans, SIL Open Font License 1.1.
+Fonts: Rosario and Playwrite FR Moderne, SIL Open Font License 1.1, cut down to Latin letters. The licences are in `android/licenses`.
 
 ## Access rules
 
