@@ -1,7 +1,10 @@
 import base64
+import hashlib
+import hmac
 import io
 import json
 import re
+import struct
 import subprocess
 import sys
 import time
@@ -370,12 +373,11 @@ def lab():
     tap("Anrejistre", wait=3)
     expect("konpa, danse, kwizin")
     check_stored(nadia)
+    alerts(ralph, nadia)
+    spare = second_step(ralph, nadia)
+    leave(ralph, nadia, spare)
 
     Member("Lola", "female", "female", "Miyami", ["Konpa"])
-    swipe_up()
-    swipe_up()
-    swipe_up()
-    tap("Dekonekte", wait=2)
     type_in("Imèl", "lola@example.com")
     type_in("Modpas", "lakay2026")
     sh("input keyevent 66")
@@ -383,6 +385,207 @@ def lab():
     tap("Jodi a", last=True)
     expect("Pa gen moun nouvo jodi a.")
     shot("51-empty-day")
+
+
+def reach(text, **how):
+    for _ in range(7):
+        if find(text, **how):
+            time.sleep(0.5)
+            return
+        swipe_up(0.3)
+    expect(text, **how)
+
+
+def stored(path):
+    from member import call
+    return call(f"{DATA}/{path}")
+
+
+def knock(ralph, nadia, words):
+    before = len(stored("knocks?pageSize=300")[1].get("documents", []))
+    same("he writes while her app is closed", ralph.say(nadia, words), 200)
+    sent = lambda: stored("knocks?pageSize=300")[1].get("documents", [])
+    eventually("the server sends one alert", lambda: len(sent()) - before, 1)
+    letter = max(sent(), key=lambda one: one["createTime"])["fields"]["data"]["mapValue"]["fields"]
+    same("the alert carries no name and no words", {key: one["stringValue"] for key, one in letter.items()}, {"to": nadia, "chat": ralph.id})
+    sh(f"am broadcast -n {APP}/com.vibenou.app.KnockReceiver -a com.vibenou.lab.KNOCK --es to {nadia} --es chat {ralph.id}")
+    time.sleep(3)
+
+
+def posted():
+    found = sh("dumpsys notification --noredact")
+    mine = [part for part in found.split("NotificationRecord(") if part.startswith("0x") and f"pkg={APP} " in part.split("\n")[0]]
+    return "\n".join(re.findall(r"android\.(?:title|text)=.*", "\n".join(mine)))
+
+
+def lock_screen(name):
+    sh("input keyevent 224")
+    time.sleep(2)
+    shot(name)
+    return " | ".join(node.get("text") or "" for node in nodes())
+
+
+def unlock():
+    sh("locksettings clear --old 1234")
+    sh("input keyevent 224")
+    sh("wm dismiss-keyguard")
+    time.sleep(2)
+
+
+def lock():
+    sh("input keyevent 3")
+    time.sleep(1)
+    sh("locksettings set-pin 1234")
+    sh("input keyevent 223")
+    time.sleep(2)
+
+
+def alerts(ralph, nadia):
+    tap("Mesaj", last=True)
+    expect("Vle konnen lè yo ekri w?")
+    shot("52-ask-alerts")
+    tap("Pèmèt notifikasyon", wait=2)
+    shot("52-phone-asks")
+    tap("Allow", wait=2)
+    if find("Vle konnen lè yo ekri w?"):
+        raise RuntimeError("still asks after a yes")
+    phones = lambda: len(stored(f"users/{nadia}/devices")[1].get("documents", []))
+    eventually("her phone is registered", phones, 1)
+
+    lock()
+    knock(ralph, nadia, "Ou domi deja")
+    say(posted())
+    same("the phone shows only that there is a message",
+         ("Ou gen yon nouvo mesaj" in posted(), "Ralph" in posted(), "domi" in posted()), (True, False, False))
+    seen = lock_screen("53-lock-screen")
+    same("same on the locked screen", ("Ou gen yon nouvo mesaj" in seen, "Ralph" in seen, "domi" in seen), (True, False, False))
+    unlock()
+
+    launch(clear=False)
+    same("opening the app clears it", posted(), "")
+    tap("Pwofil mwen", last=True)
+    reach("Diskrè")
+    tap("Diskrè")
+    shot("54-alert-choices")
+    tap("Ak non an ak mesaj la")
+    tap("Fèmen")
+    expect("Ak non an ak mesaj la")
+    sh("settings put secure lock_screen_allow_private_notifications 0")
+    lock()
+    knock(ralph, nadia, "Demen a 4è")
+    same("with her choice, the name and the words", ("Ralph ekri w" in posted(), "Demen a 4è" in posted()), (True, True))
+    seen = lock_screen("55-lock-screen-private")
+    same("a phone that hides private things still hides them", ("Ralph" in seen, "Demen" in seen), (False, False))
+    unlock()
+    sh("cmd statusbar expand-notifications")
+    time.sleep(2)
+    shot("56-open-phone")
+    tap("Ralph ekri w", wait=4)
+    expect("Mesaj ou")
+    expect("Demen a 4è")
+    shot("57-from-alert")
+    tap("Retounen")
+
+
+def code_for(secret):
+    key = base64.b32decode(secret)
+    digest = hmac.new(key, struct.pack(">Q", int(time.time()) // 30), hashlib.sha1).digest()
+    start = digest[19] & 15
+    return f"{(struct.unpack('>I', digest[start:start + 4])[0] & 0x7FFFFFFF) % 10 ** 6:06d}"
+
+
+def second_step(ralph, nadia):
+    tap("Pwofil mwen", last=True)
+    reach("Koneksyon an de etap")
+    tap("Koneksyon an de etap")
+    type_in("Mete modpas ou ankò", "lakay2026")
+    shot("60-two-steps")
+    tap("Kòmanse", wait=3)
+    expect("Kle ou")
+    tap("Louvri app kòd la")
+    expect("Nou pa jwenn okenn app kòd", partial=True)
+    shot("61-key")
+    parts = [node.get("text") for node in nodes() if re.fullmatch("[A-Z2-7]{4}", node.get("text") or "")]
+    secret = "".join(parts)
+    same("the whole key is on screen", len(secret), 32)
+    for path in (f"users/{nadia}", f"profiles/{nadia}"):
+        same(f"the key is not in {path.split('/')[0]}", secret in json.dumps(stored(path)[1]), False)
+    same("he cannot read her key", ralph.get(f"locks/{nadia}")[0], 403)
+    type_in("Kòd la", code_for(secret))
+    tap("Limen l", wait=3)
+    expect("Sere kòd sekou sa yo")
+    shot("62-spare-codes")
+    spare = [node.get("text") for node in nodes() if re.fullmatch("[a-z0-9]{5}-[a-z0-9]{5}", node.get("text") or "")]
+    same("eight spare codes", len(set(spare)), 8)
+    tap("Mwen sere yo", wait=2)
+    reach("Li limen")
+    shot("63-on")
+
+    reach("Dekonekte")
+    tap("Dekonekte", wait=3)
+    eventually("signing out stops alerts on this phone", lambda: len(stored(f"users/{nadia}/devices")[1].get("documents", [])), 0)
+    type_in("Imèl", "nadia@example.com")
+    type_in("Modpas", "lakay2026")
+    sh("input keyevent 66")
+    time.sleep(3)
+    expect("Mete kòd ou a")
+    sh(f"am force-stop {APP}")
+    launch(clear=False)
+    expect("Modpas")
+    say("ok closing the app does not skip the code")
+    type_in("Imèl", "nadia@example.com")
+    type_in("Modpas", "lakay2026")
+    sh("input keyevent 66")
+    time.sleep(3)
+    type_in("Kòd la", "000000")
+    tap("Antre", wait=3)
+    expect("Kòd la pa bon. Ou rete 4 esè.")
+    shot("64-code")
+    tap("Kòd la")
+    sh("input keyevent 123 67 67 67 67 67 67")
+    sh(f"input text {spare[0]}")
+    time.sleep(0.8)
+    tap("Antre", wait=5)
+    expect("Mesaj")
+    say("ok a spare code signs her in")
+    return spare
+
+
+def leave(ralph, nadia, spare):
+    report = {
+        "reporterId": plain(ralph.id), "reportedUserId": plain(nadia), "category": plain("fake"),
+        "reason": plain("Fo pwofil"), "status": plain("pending"), "reviewed": {"booleanValue": False},
+    }
+    same("he reports her", ralph.commit(ralph.write("reports/about-nadia", report, ["timestamp"])), 200)
+    tap("Pwofil mwen", last=True)
+    reach("Efase kont mwen")
+    tap("Efase kont mwen")
+    expect("Sa k ap rete")
+    shot("65-delete")
+    reach("Mete modpas ou ankò")
+    type_in("Mete modpas ou ankò", "lakay2026")
+    reach("Kòd la")
+    type_in("Kòd la", spare[1])
+    shot("66-delete-ready")
+    tap("Efase kont mwen", wait=5)
+    expect("Kont ou efase.")
+    shot("67-deleted")
+    room = ralph.room(nadia)
+    gone = (f"profiles/{nadia}", f"profiles/{nadia}/photo/current", f"users/{nadia}", f"locks/{nadia}", room)
+    same("nothing of hers is left", [stored(path)[0] for path in gone], [404] * 5)
+    same("no message is left", stored(f"{room}/messages")[1].get("documents", []), [])
+    same("he can no longer open her profile", ralph.get(f"profiles/{nadia}")[0], 404)
+    kept = stored("reports/about-nadia")[1]["fields"]
+    same("the report about her stays", (kept["reportedName"]["stringValue"], kept["reportedEmail"]["stringValue"]), ("Nadia", "nadia@example.com"))
+    type_in("Imèl", "nadia@example.com")
+    type_in("Modpas", "lakay2026")
+    sh("input keyevent 66")
+    expect("Imèl la oswa modpas la pa bon.")
+    launch()
+
+
+def plain(value):
+    return {"stringValue": value}
 
 
 def offline():
@@ -513,6 +716,12 @@ def preview():
     tap("Pwofil mwen", last=True)
     expect("Nadia, 31 an")
     shot("38-my-profile")
+    reach("Efase kont mwen")
+    tap("Efase kont mwen")
+    expect("Vèsyon tès: kont sa a sou telefòn sa a sèlman", partial=True)
+    type_in("Mete modpas ou ankò", "lakay2026")
+    tap("Efase kont mwen", wait=3)
+    expect("Kont ou efase.")
 
 
 try:

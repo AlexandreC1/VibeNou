@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.vibenou.core.chat.AlertChoice
 import com.vibenou.core.chat.ChatState
 import com.vibenou.core.me.JoinStep
 import com.vibenou.core.me.MeState
@@ -100,7 +101,7 @@ private fun Page(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-fun MessagesScreen(state: ChatState, onOpen: (Person) -> Unit) {
+fun MessagesScreen(state: ChatState, askAlerts: Boolean = false, onAllow: () -> Unit = {}, onLater: () -> Unit = {}, onOpen: (Person) -> Unit) {
     val copy = LocalCopy.current
     Page(copy.messages) {
         if (state.offline) Words(copy.offlineNow, Type.body(16), Tone.Quiet, Modifier.padding(bottom = 12.dp).semantics { liveRegion = LiveRegionMode.Polite })
@@ -109,6 +110,7 @@ fun MessagesScreen(state: ChatState, onOpen: (Person) -> Unit) {
             Words(copy.noMessages, Type.body(19, strong = true), modifier = Modifier.padding(top = 20.dp))
             Words(copy.noMessagesNote, Type.body(17), Tone.Quiet, Modifier.padding(top = 6.dp))
         }
+        if (askAlerts && state.chats.isNotEmpty()) AskAlerts(onAllow, onLater)
         state.chats.forEach { (person, room) ->
             val last = if (room.lastMine) "${copy.you}: ${room.last}" else room.last
             ChatRow(person, last, room.lastAt, room.unread > 0) { onOpen(person) }
@@ -131,6 +133,13 @@ fun MeScreen(
     blocked: List<Blocked> = emptyList(),
     unblockFailed: Boolean = false,
     onUnblock: (String) -> Unit = {},
+    alerts: AlertChoice? = null,
+    alertsAllowed: Boolean = true,
+    onAlerts: () -> Unit = {},
+    onAllow: () -> Unit = {},
+    stepOn: Boolean? = null,
+    onStep: () -> Unit = {},
+    onErase: (() -> Unit)? = null,
 ) {
     val copy = LocalCopy.current
     val profile = me.profile
@@ -172,14 +181,41 @@ fun MeScreen(
             }
             if (unblockFailed) Trouble(copy.unblockFailed, Modifier.padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
         }
-        Section(copy.language)
-        Row(Modifier.fillMaxWidth().press(onClick = onLanguage).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-            Words(language.ownName, Type.body(17), modifier = Modifier.weight(1f))
-            Icon(Glyph.Down)
+        if (alerts != null) {
+            Section(copy.alerts)
+            if (alertsAllowed) {
+                PickRow(copy.alert(alerts), onAlerts)
+            } else {
+                Words(copy.alertsBlocked, Type.body(17), Tone.Quiet, Modifier.padding(top = 6.dp, bottom = 14.dp))
+                SecondAction(copy.alertsAllow, Modifier.fillMaxWidth(), onClick = onAllow)
+                Spacer(Modifier.height(8.dp))
+            }
         }
+        if (stepOn != null) {
+            Section(copy.security)
+            Row(Modifier.fillMaxWidth().press(onClick = onStep).heightIn(min = 56.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Words(copy.twoSteps, Type.body(17, strong = true))
+                    Words(if (stepOn) copy.on else copy.off, Type.body(16), Tone.Quiet, Modifier.padding(top = 2.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Words(copy.change, Type.body(16, strong = true).copy(textDecoration = TextDecoration.Underline))
+            }
+        }
+        Section(copy.language)
+        PickRow(language.ownName, onLanguage)
         Section(copy.account)
         Words(me.email ?: copy.noAccount, Type.body(17), Tone.Quiet, Modifier.padding(top = 6.dp, bottom = 14.dp))
         SecondAction(if (me.email == null) copy.signIn else copy.signOut, Modifier.fillMaxWidth(), onClick = onAccount)
+        if (onErase != null) LinkAction(copy.deleteAccount, Modifier.padding(top = 10.dp), onClick = onErase)
+    }
+}
+
+@Composable
+private fun PickRow(text: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().press(onClick = onClick).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+        Words(text, Type.body(17), modifier = Modifier.weight(1f))
+        Icon(Glyph.Down)
     }
 }
 

@@ -51,7 +51,7 @@ class Firestore(
     private val renewing = Mutex()
     private var renewed: Pair<String, TimeMark>? = null
 
-    suspend fun <T> run(block: suspend Desk.() -> T): Kept<T> = try {
+    suspend fun <T> run(block: suspend Desk.() -> T): Kept<T> = guarded {
         val first = session(force = false)
         if (first is AuthResult.Failure) {
             Kept.No(offline = first.problem == AuthProblem.Offline)
@@ -65,6 +65,12 @@ class Firestore(
             }
             Kept.Yes(result)
         }
+    }
+
+    suspend fun <T> with(session: Session, block: suspend Desk.() -> T): Kept<T> = guarded { Kept.Yes(Desk(session).block()) }
+
+    private suspend fun <T> guarded(block: suspend () -> Kept<T>): Kept<T> = try {
+        block()
     } catch (e: CancellationException) {
         throw e
     } catch (e: IOException) {
@@ -120,8 +126,8 @@ class Firestore(
             read(send("$baseUrl/$root:commit", buildJsonObject { put("writes", JsonArray(writes)) }))
         }
 
-        suspend fun call(name: String): JsonObject {
-            val response = send("$callUrl/$name", buildJsonObject { put("data", JsonObject(emptyMap())) })
+        suspend fun call(name: String, data: JsonObject = JsonObject(emptyMap())): JsonObject {
+            val response = send("$callUrl/$name", buildJsonObject { put("data", data) })
             return read(response).jsonObject.getValue("result").jsonObject
         }
 

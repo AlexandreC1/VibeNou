@@ -22,6 +22,12 @@ The `lab` build runs the whole joining flow against local Firebase emulators, fr
     python3 scripts/walk.py lab android/build/outputs/apk/lab/android-lab.apk shots
 
 
+## Account, 2-step sign-in and alerts
+
+- `leave` deletes a member: profile, photo, chats, devices, 2-step secret and sign-in. Reports stay; a report about the member keeps their name and email.
+- `step` turns 2-step sign-in on and off. The secret lives in `locks`, which no member can read, and a session without the code is refused by the rules and by every function.
+- `knock` tells the other person's phone that a message is waiting. It sends two ids, never a name or words. In the emulators it writes to `knocks` instead of sending, and the walk hands the alert to the phone.
+
 ## Photos
 
 All from Unsplash under the Unsplash License.

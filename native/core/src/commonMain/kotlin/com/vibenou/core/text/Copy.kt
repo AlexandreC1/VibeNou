@@ -15,7 +15,7 @@ enum class Language(val code: String, val ownName: String) {
     }
 }
 
-interface Copy : JoinCopy, TalkCopy {
+interface Copy : JoinCopy, TalkCopy, GuardCopy {
     val meet: String
     val places: List<String>
     val discreet: String
@@ -77,7 +77,7 @@ fun copyFor(language: Language): Copy = when (language) {
     Language.English -> EnglishCopy
 }
 
-private object KreyolCopy : Copy, JoinCopy by KreyolJoin, TalkCopy by KreyolTalk {
+private object KreyolCopy : Copy, JoinCopy by KreyolJoin, TalkCopy by KreyolTalk, GuardCopy by KreyolGuard {
     override val meet = "Rankontre"
     override val places = listOf("moun Jakmèl.", "moun Okap.", "moun Miyami.", "moun Monreyal.", "moun lakay.")
     override val discreet = "San tout moun pa konnen."
@@ -159,6 +159,7 @@ private object KreyolCopy : Copy, JoinCopy by KreyolJoin, TalkCopy by KreyolTalk
         SignInNotice.Offline -> "Pa gen koneksyon. Tcheke entènèt ou."
         SignInNotice.Unknown -> "Sa pa mache. Eseye ankò."
         SignInNotice.ResetSent -> "Si kont lan egziste, w ap jwenn yon imèl."
+        SignInNotice.Erased -> erased
     }
     override fun age(name: String, age: Int) = "$name, $age an"
     override fun place(from: String, livesIn: String) = if (from == livesIn) "Moun $from" else "Moun $from, rete $livesIn"
@@ -175,7 +176,7 @@ private object KreyolCopy : Copy, JoinCopy by KreyolJoin, TalkCopy by KreyolTalk
     }
 }
 
-private object FrenchCopy : Copy, JoinCopy by FrenchJoin, TalkCopy by FrenchTalk {
+private object FrenchCopy : Copy, JoinCopy by FrenchJoin, TalkCopy by FrenchTalk, GuardCopy by FrenchGuard {
     override val meet = "Rencontrez"
     override val places = listOf("des gens de Jacmel.", "des gens du Cap.", "des gens de Miami.", "des gens de Montréal.", "des gens du pays.")
     override val discreet = "Sans que tout le monde le sache."
@@ -257,6 +258,7 @@ private object FrenchCopy : Copy, JoinCopy by FrenchJoin, TalkCopy by FrenchTalk
         SignInNotice.Offline -> "Pas de connexion. Vérifiez votre internet."
         SignInNotice.Unknown -> "Ça n’a pas marché. Réessayez."
         SignInNotice.ResetSent -> "Si le compte existe, vous recevrez un e-mail."
+        SignInNotice.Erased -> erased
     }
     override fun age(name: String, age: Int) = "$name, $age ans"
     override fun place(from: String, livesIn: String) = if (from == livesIn) "Vient de $from" else "Vient de $from, vit à $livesIn"
@@ -273,7 +275,7 @@ private object FrenchCopy : Copy, JoinCopy by FrenchJoin, TalkCopy by FrenchTalk
     }
 }
 
-private object EnglishCopy : Copy, JoinCopy by EnglishJoin, TalkCopy by EnglishTalk {
+private object EnglishCopy : Copy, JoinCopy by EnglishJoin, TalkCopy by EnglishTalk, GuardCopy by EnglishGuard {
     override val meet = "Meet people"
     override val places = listOf("from Jacmel.", "from Cap-Haïtien.", "from Miami.", "from Montréal.", "from back home.")
     override val discreet = "Without everyone knowing."
@@ -355,6 +357,7 @@ private object EnglishCopy : Copy, JoinCopy by EnglishJoin, TalkCopy by EnglishT
         SignInNotice.Offline -> "No connection. Check your internet."
         SignInNotice.Unknown -> "That didn’t work. Try again."
         SignInNotice.ResetSent -> "If the account exists, an email is on its way."
+        SignInNotice.Erased -> erased
     }
     override fun age(name: String, age: Int) = "$name, $age"
     override fun place(from: String, livesIn: String) = if (from == livesIn) "From $from" else "From $from, lives in $livesIn"

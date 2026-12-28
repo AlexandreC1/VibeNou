@@ -6,6 +6,7 @@ import com.vibenou.core.auth.AuthGateway
 import com.vibenou.core.auth.AuthProblem
 import com.vibenou.core.auth.AuthResult
 import com.vibenou.core.auth.Session
+import com.vibenou.core.me.AccountEraser
 import com.vibenou.core.me.Kept
 import com.vibenou.core.me.MyPhoto
 import com.vibenou.core.me.MyProfile
@@ -54,6 +55,12 @@ class OnPhoneAuth(context: Context, private val live: AuthGateway) : AuthGateway
     override suspend fun renew(session: Session): AuthResult =
         if (session.userId.startsWith(MARK)) AuthResult.Success(session) else live.renew(session)
 
+    fun erase(userId: String): Boolean {
+        val name = prefs.all.entries.firstOrNull { (it.value as? String)?.startsWith("$userId|") == true }?.key ?: return false
+        prefs.edit().remove(name).apply()
+        return true
+    }
+
     private fun hash(password: String, salt: ByteArray) =
         SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
             .generateSecret(PBEKeySpec(password.toCharArray(), salt, 60_000, 256)).encoded
@@ -62,8 +69,20 @@ class OnPhoneAuth(context: Context, private val live: AuthGateway) : AuthGateway
     private fun bytes(text: String) = Base64.decode(text, Base64.NO_WRAP)
 }
 
+fun Session.isOnPhone() = userId.startsWith(MARK)
+
+class OnPhoneEraser(private val auth: OnPhoneAuth, private val store: OnPhoneProfileStore) : AccountEraser {
+    override suspend fun erase(session: Session): Kept<Unit> {
+        if (!session.isOnPhone()) return Kept.No(offline = false)
+        store.erase(session.userId)
+        return if (auth.erase(session.userId)) Kept.Yes(Unit) else Kept.No(offline = false)
+    }
+}
+
 class OnPhoneProfileStore(context: Context) : ProfileStore {
     private val folder = File(context.filesDir, "me")
+
+    fun erase(userId: String) = listOf("json", "webp").forEach { file(userId, it).delete() }
 
     override suspend fun load(userId: String): Kept<MyProfile?> = guarded {
         file(userId, "json").takeIf { it.exists() }?.readText()?.let(::decodeProfile)

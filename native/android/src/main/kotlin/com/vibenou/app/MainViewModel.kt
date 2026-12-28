@@ -4,10 +4,15 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.vibenou.app.data.isOnPhone
 import com.vibenou.core.auth.SignInModel
+import com.vibenou.core.auth.StepModel
+import com.vibenou.core.auth.needsCode
+import com.vibenou.core.chat.AlertChoice
 import com.vibenou.core.chat.ChatModel
 import com.vibenou.core.me.JoinModel
 import com.vibenou.core.me.JoinStep
+import com.vibenou.core.me.LeaveModel
 import com.vibenou.core.me.MeModel
 import com.vibenou.core.me.MyProfile
 import com.vibenou.core.people.Person
@@ -24,7 +29,9 @@ import kotlinx.coroutines.launch
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as VibeNouApp
-    val signIn = SignInModel(app.auth, app.vault)
+    val signIn = SignInModel(app.auth, app.vault) { if (app.onPhoneOnly) null else app.second }
+    val step = StepModel(app.auth, { app.second }, app.vault)
+    val erasing = LeaveModel(app.auth, { app.second }, app.eraser, app.vault)
     val chat = ChatModel(
         app::chats, app::people, app::safety, app.settings,
         owner = { app.vault.read()?.userId ?: "guest" },
@@ -43,6 +50,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     )
     val onPhoneOnly = app.onPhoneOnly
     val withMembers: Boolean get() = app.withMembers
+    val canErase: Boolean get() = app.vault.read()?.let { !app.onPhoneOnly || it.isOnPhone() } == true
 
     private val mutableLanguage = MutableStateFlow(app.settings.language)
     val language: StateFlow<Language> = mutableLanguage.asStateFlow()
@@ -55,6 +63,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val mutablePhotoFailed = MutableStateFlow(false)
     val photoFailed: StateFlow<Boolean> = mutablePhotoFailed.asStateFlow()
+
+    private val mutableAlerts = MutableStateFlow(app.settings.alerts)
+    val alerts: StateFlow<AlertChoice> = mutableAlerts.asStateFlow()
+
+    private val mutableAllowed = MutableStateFlow(app.alerts.allowed)
+    val alertsAllowed: StateFlow<Boolean> = mutableAllowed.asStateFlow()
+
+    private val mutableAsked = MutableStateFlow(app.settings.askedAlerts)
+    val alertsAsked: StateFlow<Boolean> = mutableAsked.asStateFlow()
+
+    private val mutableFollowed = MutableStateFlow(0)
+    val followed: StateFlow<Int> = mutableFollowed.asStateFlow()
 
     private var shownTo: String? = null
 
@@ -74,9 +94,89 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadMe() {
         viewModelScope.launch {
+            if (halfway()) return@launch
             me.load()
+            if (halfway()) return@launch
+            step.look()
             me.state.value.profile?.let(::show)
             loadPeople()
+        }
+    }
+
+    private fun halfway(): Boolean {
+        if (app.vault.read()?.needsCode != true) return false
+        if (inside.value) {
+            signIn.check()
+            chat.close()
+            mutableInside.value = false
+        }
+        return true
+    }
+
+    fun prove() {
+        viewModelScope.launch {
+            signIn.prove()
+            if (signIn.state.value.session != null) loadMe()
+        }
+    }
+
+    fun forgetHalfway() {
+        if (app.vault.read() != null) leave() else signIn.signOut()
+    }
+
+    fun stepNext() {
+        viewModelScope.launch { step.next() }
+    }
+
+    fun erase() {
+        viewModelScope.launch {
+            val owner = app.vault.read()?.userId ?: return@launch
+            erasing.erase()
+            if (erasing.state.value?.gone != true) return@launch
+            app.settings.forget(owner)
+            app.alerts.clear()
+            signIn.erased()
+            erasing.close()
+            emptied()
+        }
+    }
+
+    fun seen(now: Boolean) {
+        app.alerts.onScreen = now
+        if (!now) return
+        app.alerts.clear()
+        checkAlerts()
+    }
+
+    fun checkAlerts() {
+        mutableAllowed.value = app.alerts.allowed
+        settleAlerts()
+    }
+
+    private fun settleAlerts() {
+        if (app.withMembers && !me.state.value.unconfirmed) app.scope.launch { app.doorbell.settle() }
+    }
+
+    fun setAlerts(choice: AlertChoice) {
+        app.settings.alerts = choice
+        mutableAlerts.value = choice
+        settleAlerts()
+    }
+
+    fun askedAlerts() {
+        app.settings.askedAlerts = true
+        mutableAsked.value = true
+        checkAlerts()
+    }
+
+    fun follow(id: String) {
+        if (!app.withMembers || halfway()) return
+        viewModelScope.launch {
+            startOver()
+            chat.refresh()
+            val person = chat.state.value.chats.firstOrNull { it.person.id == id }?.person ?: return@launch
+            mutableFollowed.value++
+            chat.open(person)
         }
     }
 
@@ -98,6 +198,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             launch { chat.refresh() }
             launch { safety.load() }
         }
+        settleAlerts()
     }
 
     suspend fun stayFresh() {
@@ -107,6 +208,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         while (true) {
             val open = chat.state.value.open != null
             delay(if (open) 5_000 else 20_000)
+            if (halfway()) return
             if (me.state.value.profile == null || me.state.value.unconfirmed) continue
             if (chat.state.value.open != null) chat.look() else chat.refresh(all = turn++ % 15 == 14)
         }
@@ -244,7 +346,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun leave() {
+        app.vault.read()?.takeIf { app.withMembers }?.let { app.scope.launch { app.doorbell.leave(it) } }
+        app.alerts.clear()
         signIn.signOut()
+        emptied()
+    }
+
+    private fun emptied() {
+        step.look()
+        mutableAlerts.value = app.settings.alerts
         me.clear()
         startOver()
         viewModelScope.launch { loadPeople() }

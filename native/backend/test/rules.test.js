@@ -73,6 +73,7 @@ beforeEach(async () => {
     const db = admin.firestore()
     for (const name of ['nadege', 'ralph', 'stanley']) await setDoc(doc(db, 'users', name), account(name))
     await setDoc(doc(db, 'users/ralph/met/nadege'), { day: '2026-12-28' })
+    await setDoc(doc(db, 'profiles/nadege'), { name: 'Nadège', age: 29, photoHidden: true })
   })
 })
 
@@ -191,3 +192,35 @@ test('a member cannot mark their own email as verified', async () => {
 
 test('an oversized photo is refused', () =>
   assertFails(setDoc(doc(nadege, 'profiles/nadege/photo/current'), picture(300001))))
+
+test('with 2-step on, a password alone opens nothing', async () => {
+  const open = (ok, time) => env.authenticatedContext('ralph', { email_verified: true, step: true, ok, auth_time: time }).firestore()
+  const halfway = open([100], 200)
+  await assertFails(getDoc(doc(halfway, 'users/ralph')))
+  await assertFails(getDoc(doc(halfway, 'profiles/nadege')))
+  await assertFails(send(halfway, 'ralph', 'nadege', { open: true }))
+  await assertFails(getDoc(doc(env.authenticatedContext('ralph', { step: true, auth_time: 200 }).firestore(), 'users/ralph')))
+  await assertSucceeds(getDoc(doc(open([100, 200], 200), 'users/ralph')))
+})
+
+test('nobody reads the 2-step secret, not even its owner', async () => {
+  await env.withSecurityRulesDisabled((admin) => setDoc(doc(admin.firestore(), 'locks/nadege'), { secret: 'x', on: true }))
+  await assertFails(getDoc(doc(nadege, 'locks/nadege')))
+  await assertFails(getDoc(doc(ralph, 'locks/nadege')))
+  await assertFails(deleteDoc(doc(nadege, 'locks/nadege')))
+  await assertFails(setDoc(doc(nadege, 'locks/nadege'), { on: false }))
+})
+
+test('a phone is registered only by its owner', async () => {
+  const device = { token: 'abc', system: 'android', at: serverTimestamp() }
+  await assertSucceeds(setDoc(doc(nadege, 'users/nadege/devices/one'), device))
+  await assertFails(setDoc(doc(ralph, 'users/nadege/devices/two'), device))
+  await assertFails(getDoc(doc(ralph, 'users/nadege/devices/one')))
+  await assertFails(getDocs(collection(ralph, 'knocks')))
+  await assertSucceeds(deleteDoc(doc(nadege, 'users/nadege/devices/one')))
+})
+
+test('nobody writes to a person who has left', async () => {
+  await env.withSecurityRulesDisabled((admin) => deleteDoc(doc(admin.firestore(), 'profiles/nadege')))
+  await assertFails(send(ralph, 'ralph', 'nadege', { open: true }))
+})

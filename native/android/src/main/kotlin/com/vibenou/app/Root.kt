@@ -1,8 +1,16 @@
 package com.vibenou.app
 
+import android.Manifest
 import android.animation.ValueAnimator
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Intent
 import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Build
+import android.os.PersistableBundle
+import android.provider.Settings
 import android.text.format.DateFormat
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
@@ -48,10 +56,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.vibenou.app.ui.AlertSheet
 import com.vibenou.app.ui.ChatScreen
+import com.vibenou.app.ui.CodeScreen
 import com.vibenou.app.ui.Edges
 import com.vibenou.app.ui.JoinScreen
 import com.vibenou.app.ui.LanguageSheet
+import com.vibenou.app.ui.LeaveScreen
 import com.vibenou.app.ui.LocalCopy
 import com.vibenou.app.ui.LocalEdges
 import com.vibenou.app.ui.LocalLook
@@ -63,6 +74,7 @@ import com.vibenou.app.ui.Notice
 import com.vibenou.app.ui.ProfileScreen
 import com.vibenou.app.ui.SafetySheet
 import com.vibenou.app.ui.SignInScreen
+import com.vibenou.app.ui.StepScreen
 import com.vibenou.app.ui.Tab
 import com.vibenou.app.ui.TabBar
 import com.vibenou.app.ui.TodayScreen
@@ -70,6 +82,9 @@ import com.vibenou.app.ui.Tone
 import com.vibenou.app.ui.Type
 import com.vibenou.app.ui.Words
 import com.vibenou.app.ui.WriteSheet
+import com.vibenou.core.auth.StepPage
+import com.vibenou.core.auth.StepState
+import com.vibenou.core.chat.AlertChoice
 import com.vibenou.core.chat.OpenChat
 import com.vibenou.core.me.JoinNotice
 import com.vibenou.core.me.JoinStep
@@ -105,6 +120,11 @@ fun Root(model: MainViewModel) {
     val safety by model.safety.state.collectAsStateWithLifecycle()
     var viewing by remember { mutableStateOf<Person?>(null) }
     val owner = LocalLifecycleOwner.current
+    val erasing by model.erasing.state.collectAsStateWithLifecycle()
+    val step by model.step.state.collectAsStateWithLifecycle()
+    val followed by model.followed.collectAsStateWithLifecycle()
+    LaunchedEffect(followed) { if (followed > 0) viewing = null }
+    var alerting by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(inside, owner) {
         if (inside) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.stayFresh() }
     }
@@ -139,12 +159,14 @@ fun Root(model: MainViewModel) {
             val seen = viewing
             when {
                 joining -> Joining(model)
+                inside && erasing != null -> Erasing(model)
+                inside && step.page != null -> Stepping(model, step)
                 inside && seen != null -> {
                     BackHandler { viewing = null }
                     ProfileScreen(seen, today.myInterests, today.myPhoto, { model.startSafety(seen) }, { viewing = null })
                 }
                 inside && open != null -> Talking(model, open) { viewing = open.person }
-                inside -> places.SaveableStateProvider("inside") { Inside(model) { picking = true } }
+                inside -> places.SaveableStateProvider("inside") { Inside(model, { alerting = true }) { picking = true } }
                 else -> Door(model) { picking = true }
             }
             safety.case?.let { case ->
@@ -152,6 +174,11 @@ fun Root(model: MainViewModel) {
                 Guarding(model, case)
             }
             LaunchedEffect(safety.blocked.size) { if (safety.blocked.any { it.id == viewing?.id }) viewing = null }
+            if (alerting) {
+                val choice by model.alerts.collectAsStateWithLifecycle()
+                BackHandler { alerting = false }
+                AlertSheet(choice, model::setAlerts) { alerting = false }
+            }
             if (picking) {
                 BackHandler { picking = false }
                 LanguageSheet(language, onPick = { model.setLanguage(it); picking = false }, onDismiss = { picking = false })
@@ -170,6 +197,11 @@ private fun Door(model: MainViewModel, onLanguage: () -> Unit) {
         if (state.notice != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             view.performHapticFeedback(HapticFeedbackConstants.REJECT)
         }
+    }
+    if (state.halfway != null) {
+        BackHandler { model.forgetHalfway() }
+        CodeScreen(state, model.signIn::code, model::prove, model::forgetHalfway)
+        return
     }
     SignInScreen(
         state = state,
@@ -250,7 +282,66 @@ private fun Guarding(model: MainViewModel, case: SafetyCase) {
 }
 
 @Composable
-private fun Inside(model: MainViewModel, onLanguage: () -> Unit) {
+private fun Erasing(model: MainViewModel) {
+    val state by model.erasing.state.collectAsStateWithLifecycle()
+    val me by model.me.state.collectAsStateWithLifecycle()
+    BackHandler { model.erasing.close() }
+    state?.let {
+        LeaveScreen(
+            it, me.email.orEmpty(), model.onPhoneOnly, model.erasing::password, model.erasing::code, model::erase, model.erasing::close,
+        )
+    }
+}
+
+@Composable
+private fun Stepping(model: MainViewModel, state: StepState) {
+    val context = LocalContext.current
+    var missing by remember(state.page) { mutableStateOf(false) }
+    var copied by remember(state.page) { mutableStateOf(false) }
+    if (state.page == StepPage.Codes) BackHandler {} else BackHandler { model.step.close() }
+    StepScreen(
+        state = state,
+        appMissing = missing,
+        copied = copied,
+        onPassword = model.step::password,
+        onCode = model.step::code,
+        onOpenApp = { link ->
+            missing = runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.isFailure
+        },
+        onCopy = { text ->
+            val clip = ClipData.newPlainText("", text)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+            }
+            context.getSystemService(ClipboardManager::class.java)!!.setPrimaryClip(clip)
+            copied = true
+        },
+        onNext = model::stepNext,
+        onBack = model.step::close,
+    )
+}
+
+@Composable
+private fun rememberAllowing(model: MainViewModel): () -> Unit {
+    val context = LocalContext.current
+    val asked by model.alertsAsked.collectAsStateWithLifecycle()
+    val settings = {
+        context.startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { model.askedAlerts() }
+    return {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !asked) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        else settings()
+    }
+}
+
+@Composable
+private fun Inside(model: MainViewModel, onAlerts: () -> Unit, onLanguage: () -> Unit) {
     val state by model.today.state.collectAsStateWithLifecycle()
     val me by model.me.state.collectAsStateWithLifecycle()
     val language by model.language.collectAsStateWithLifecycle()
@@ -260,6 +351,11 @@ private fun Inside(model: MainViewModel, onLanguage: () -> Unit) {
     val copy = LocalCopy.current
     val chat by model.chat.state.collectAsStateWithLifecycle()
     val safety by model.safety.state.collectAsStateWithLifecycle()
+    val step by model.step.state.collectAsStateWithLifecycle()
+    val alerts by model.alerts.collectAsStateWithLifecycle()
+    val allowed by model.alertsAllowed.collectAsStateWithLifecycle()
+    val asked by model.alertsAsked.collectAsStateWithLifecycle()
+    val allow = rememberAllowing(model)
     val pager = rememberPagerState { state.people.size + 1 }
 
     BackHandler(tab == Tab.Today && pager.currentPage > 0) {
@@ -289,7 +385,13 @@ private fun Inside(model: MainViewModel, onLanguage: () -> Unit) {
                         onHideMine = { tab = Tab.Me },
                     )
                 }
-                Tab.Messages -> MessagesScreen(chat, model::openChat)
+                Tab.Messages -> MessagesScreen(
+                    chat,
+                    askAlerts = model.withMembers && !allowed && !asked && alerts != AlertChoice.Off,
+                    onAllow = allow,
+                    onLater = model::askedAlerts,
+                    onOpen = model::openChat,
+                )
                 Tab.Me -> MeScreen(
                     me = me,
                     photo = state.myPhoto,
@@ -304,6 +406,13 @@ private fun Inside(model: MainViewModel, onLanguage: () -> Unit) {
                     blocked = safety.blocked,
                     unblockFailed = safety.unblockFailed,
                     onUnblock = model::unblock,
+                    alerts = if (model.withMembers) alerts else null,
+                    alertsAllowed = allowed,
+                    onAlerts = onAlerts,
+                    onAllow = allow,
+                    stepOn = if (model.withMembers) step.on else null,
+                    onStep = model.step::open,
+                    onErase = if (me.email != null && model.canErase) model.erasing::open else null,
                 )
             }
         }

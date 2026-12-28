@@ -1,14 +1,20 @@
 import { initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { FieldValue, getFirestore } from 'firebase-admin/firestore'
+import { onDocumentCreated } from 'firebase-functions/v2/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
+import * as members from './account.js'
 import { choose, dayOf, POOL } from './choose.js'
+import * as bell from './knock.js'
 
 initializeApp()
 
+export const step = onCall({ maxInstances: 5 }, members.step)
+export const leave = onCall({ maxInstances: 5, timeoutSeconds: 300 }, members.leave)
+export const knock = onDocumentCreated({ document: 'chatRooms/{room}/messages/{message}', maxInstances: 5 }, bell.knock)
+
 export const today = onCall({ maxInstances: 5 }, async (request) => {
-  const uid = request.auth?.uid
-  if (!uid) throw new HttpsError('unauthenticated', 'sign-in')
+  const uid = members.signedIn(request)
   if (request.auth.token.email_verified !== true) throw new HttpsError('failed-precondition', 'confirm')
   const db = getFirestore()
   const home = db.doc(`users/${uid}`)

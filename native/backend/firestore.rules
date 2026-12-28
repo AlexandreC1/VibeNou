@@ -2,7 +2,9 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function isAuthenticated() {
-      return request.auth != null;
+      return request.auth != null &&
+             (!('step' in request.auth.token) ||
+              request.auth.token.auth_time in request.auth.token.get('ok', []));
     }
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
@@ -87,8 +89,17 @@ service cloud.firestore {
         allow read: if isOwner(userId);
         allow create: if isOwner(userId) &&
                          request.resource.data.blockedAt is timestamp &&
-                         request.resource.data.reason is string;
+                         request.resource.data.reason is string &&
+                         request.resource.data.get('who', blockedUserId) == blockedUserId;
         allow delete: if isOwner(userId);
+      }
+      match /devices/{deviceId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) &&
+                                 request.resource.data.keys().hasOnly(['token', 'system', 'at']) &&
+                                 isValidString(request.resource.data.token, 1, 4096) &&
+                                 request.resource.data.system in ['android', 'ios'] &&
+                                 request.resource.data.at == request.time;
       }
       match /met/{otherId} {
         allow read: if isOwner(userId);
@@ -206,6 +217,7 @@ service cloud.firestore {
                        !('closedBy' in request.resource.data) &&
                        request.resource.data.lastMessageTime == request.time &&
                        met(other(request.resource.data.participants)) &&
+                       exists(/databases/$(database)/documents/profiles/$(other(request.resource.data.participants))) &&
                        apart(other(request.resource.data.participants));
       allow update: if isAuthenticated() && validRoom() &&
                        request.auth.uid in resource.data.participants &&

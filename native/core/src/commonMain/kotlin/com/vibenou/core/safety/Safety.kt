@@ -45,7 +45,7 @@ class FirestoreSafetyStore(private val firestore: Firestore) : SafetyStore {
     override suspend fun block(person: Person, reason: String): Kept<Unit> = firestore.run {
         val mark = firestore.write(
             "users/$me/blockedUsers/${person.id}",
-            mapOf("reason" to text(reason), "name" to text(person.name)),
+            mapOf("reason" to text(reason), "name" to text(person.name), "who" to text(person.id)),
             now = listOf("blockedAt"),
         )
         val room = "chatRooms/${roomId(me, person.id)}"

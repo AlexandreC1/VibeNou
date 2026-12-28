@@ -1,6 +1,7 @@
 package com.vibenou.app.data
 
 import android.content.Context
+import com.vibenou.core.chat.AlertChoice
 import com.vibenou.core.chat.Outbox
 import com.vibenou.core.chat.Pending
 import com.vibenou.core.chat.decodePending
@@ -11,6 +12,7 @@ import com.vibenou.core.me.decodeProfile
 import com.vibenou.core.me.encodeProfile
 import com.vibenou.core.people.PhotoChoice
 import com.vibenou.core.text.Language
+import java.util.UUID
 
 class Settings(context: Context) : DraftKeeper, Outbox {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -34,4 +36,26 @@ class Settings(context: Context) : DraftKeeper, Outbox {
             ?.let { name -> PhotoChoice.entries.firstOrNull { it.name == name } }
             ?: PhotoChoice.Hidden
         set(value) = prefs.edit().putString("photo", value.name).apply()
+
+    var alerts: AlertChoice
+        get() = prefs.getString("alerts", null)
+            ?.let { name -> AlertChoice.entries.firstOrNull { it.name == name } }
+            ?: AlertChoice.Quiet
+        set(value) = prefs.edit().putString("alerts", value.name).apply()
+
+    var askedAlerts: Boolean
+        get() = prefs.getBoolean("asked_alerts", false)
+        set(value) = prefs.edit().putBoolean("asked_alerts", value).apply()
+
+    var registered: String?
+        get() = prefs.getString("registered", null)
+        set(value) = prefs.edit().putString("registered", value).apply()
+
+    val deviceId: String
+        get() = prefs.getString("device", null)
+            ?: UUID.randomUUID().toString().also { prefs.edit().putString("device", it).apply() }
+
+    fun forget(owner: String) {
+        prefs.edit().remove("outbox-$owner").remove("draft").remove("photo").remove("alerts").remove("registered").apply()
+    }
 }

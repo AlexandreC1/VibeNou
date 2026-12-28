@@ -6,10 +6,10 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val google = JsonSlurper().parse(rootDir.resolve("../android/app/google-services.json")) as Map<*, *>
+
 val firebaseKey: String = run {
-    val file = rootDir.resolve("../android/app/google-services.json")
-    val root = JsonSlurper().parse(file) as Map<*, *>
-    val client = (root["client"] as List<*>).first() as Map<*, *>
+    val client = (google["client"] as List<*>).first() as Map<*, *>
     val key = (client["api_key"] as List<*>).first() as Map<*, *>
     key["current_key"] as String
 }
@@ -26,6 +26,7 @@ android {
         versionName = "2.0.0-preview1"
         buildConfigField("String", "FIREBASE_KEY", "\"$firebaseKey\"")
         buildConfigField("String", "LAB", "\"\"")
+        listOf("PUSH_APP", "PUSH_PROJECT", "PUSH_SENDER").forEach { buildConfigField("String", it, "\"\"") }
     }
 
     signingConfigs {
@@ -38,6 +39,13 @@ android {
     }
 
     buildTypes {
+        release {
+            val project = google["project_info"] as Map<*, *>
+            val client = ((google["client"] as List<*>).first() as Map<*, *>)["client_info"] as Map<*, *>
+            buildConfigField("String", "PUSH_APP", "\"${client["mobilesdk_app_id"]}\"")
+            buildConfigField("String", "PUSH_PROJECT", "\"${project["project_id"]}\"")
+            buildConfigField("String", "PUSH_SENDER", "\"${project["project_number"]}\"")
+        }
         debug {
             applicationIdSuffix = ".preview"
             signingConfig = signingConfigs.getByName("preview")
@@ -49,6 +57,7 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.getByName("preview")
+            listOf("PUSH_APP", "PUSH_PROJECT", "PUSH_SENDER").forEach { buildConfigField("String", it, "\"\"") }
         }
         create("lab") {
             initWith(getByName("preview"))
@@ -85,4 +94,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.ktor.client.okhttp)
+    implementation(libs.firebase.messaging)
+    constraints { implementation(libs.androidx.fragment) }
 }
