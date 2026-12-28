@@ -49,7 +49,7 @@ class VibeNouApp : Application() {
     val vault: SessionVault by lazy { KeystoreSessionVault(this) }
     val onPhoneOnly = BuildConfig.LAB.isEmpty()
     val shrinker by lazy { PhotoShrinker(contentResolver) }
-    private val onPhoneAuth by lazy { OnPhoneAuth(this, FirebaseAuthGateway(http, BuildConfig.FIREBASE_KEY)) }
+    private val onPhoneAuth by lazy { OnPhoneAuth(this) }
     private val onPhoneProfiles by lazy { OnPhoneProfileStore(this) }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val auth: AuthGateway by lazy {

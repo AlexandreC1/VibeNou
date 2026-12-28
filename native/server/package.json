@@ -1,0 +1,19 @@
+{
+  "name": "vibenou-server",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.7"
+  },
+  "scripts": {
+    "start": "node src/start.js",
+    "test": "node --test --test-concurrency=1 test/*.test.js",
+    "worker": "node src/start.js worker"
+  },
+  "dependencies": {
+    "fastify": "^5.12.10",
+    "nodemailer": "^11.4.1",
+    "pg": "^8.23.1",
+    "ws": "^8.23.4"
+  }
+}

@@ -1,0 +1,120 @@
+name: vibenou
+
+x-app: &app
+  build: .
+  image: vibenou-server
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: &logs
+    driver: json-file
+    options: { max-size: 10m, max-file: "10" }
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    shm_size: 256m
+    environment:
+      POSTGRES_DB: vibenou
+      POSTGRES_PASSWORD: ${OWNER_PASSWORD:?}
+    command: >-
+      postgres -c shared_buffers=${DB_MEMORY:-512MB} -c effective_cache_size=${DB_CACHE:-1500MB} -c work_mem=8MB
+      -c max_connections=100 -c random_page_cost=1.1 -c wal_compression=on -c max_wal_size=2GB
+      -c checkpoint_completion_target=0.9 -c log_min_duration_statement=500 -c log_parameter_max_length=0
+      -c idle_in_transaction_session_timeout=30s -c autovacuum_vacuum_scale_factor=0.05
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d vibenou -h 127.0.0.1"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    logging: *logs
+
+  bucket:
+    image: dxflrs/garage:v2.1.0
+    profiles: [own-bucket]
+    restart: unless-stopped
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_TOKEN:-}
+      RUST_LOG: garage=warn
+    volumes:
+      - ./deploy/garage.toml:/etc/garage.toml:ro
+      - photos:/data
+    logging: *logs
+
+  prepare:
+    <<: *app
+    restart: "no"
+    command: ["node", "src/prepare.js"]
+    environment:
+      OWNER_URL: postgres://postgres:${OWNER_PASSWORD:?}@db/vibenou
+      API_PASSWORD: ${API_PASSWORD:?}
+      DESK_PASSWORD: ${DESK_PASSWORD:?}
+      GARAGE_ADMIN: ${GARAGE_ADMIN:-}
+      GARAGE_TOKEN: ${GARAGE_TOKEN:-}
+      GARAGE_ROOM: ${GARAGE_ROOM:-20000000000}
+      BUCKET_NAME: ${BUCKET_NAME:-vibenou-photos}
+      BUCKET_KEY: ${BUCKET_KEY:?}
+      BUCKET_SECRET: ${BUCKET_SECRET:?}
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *app
+    environment: &settings
+      DATABASE_URL: postgres://vibenou_api:${API_PASSWORD:?}@db/vibenou
+      DATABASE_CONNECTIONS: ${DATABASE_CONNECTIONS:-10}
+      SECRET_KEY: ${SECRET_KEY:?}
+      BUCKET_URL: ${BUCKET_URL:?}
+      BUCKET_PUBLIC_URL: ${BUCKET_PUBLIC_URL:-}
+      BUCKET_NAME: ${BUCKET_NAME:-vibenou-photos}
+      BUCKET_REGION: ${BUCKET_REGION:-auto}
+      BUCKET_KEY: ${BUCKET_KEY:?}
+      BUCKET_SECRET: ${BUCKET_SECRET:?}
+    deploy: { replicas: "${API_COPIES:-1}" }
+    stop_grace_period: 20s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+    depends_on:
+      prepare: { condition: service_completed_successfully }
+
+  worker:
+    <<: *app
+    command: ["node", "src/start.js", "worker"]
+    environment:
+      <<: *settings
+      DESK_URL: postgres://vibenou_desk:${DESK_PASSWORD:?}@db/vibenou
+      MAIL_URL: ${MAIL_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-VibeNou <noreply@localhost>}
+      PUSH_ACCOUNT: ${PUSH_ACCOUNT:-}
+      PUSH_URL: ${PUSH_URL:-}
+    stop_grace_period: 20s
+    depends_on:
+      prepare: { condition: service_completed_successfully }
+
+  door:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      API_SITE: ${API_SITE:?}
+      PHOTO_SITE: ${PHOTO_SITE:-http://photos.localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - door:/data
+    depends_on:
+      api: { condition: service_healthy }
+    logging: *logs
+
+volumes:
+  db:
+  photos:
+  door:

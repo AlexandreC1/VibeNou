@@ -19,7 +19,7 @@ class GooglePush(context: Context) : PushTokens {
         if (FirebaseApp.getApps(context).isEmpty()) {
             val options = FirebaseOptions.Builder()
                 .setApplicationId(BuildConfig.PUSH_APP)
-                .setApiKey(BuildConfig.FIREBASE_KEY)
+                .setApiKey(BuildConfig.PUSH_KEY)
                 .setProjectId(BuildConfig.PUSH_PROJECT)
                 .setGcmSenderId(BuildConfig.PUSH_SENDER)
                 .build()

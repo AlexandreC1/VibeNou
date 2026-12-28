@@ -24,7 +24,7 @@ import kotlinx.coroutines.withContext
 
 private const val MARK = "phone-"
 
-class OnPhoneAuth(context: Context, private val live: AuthGateway) : AuthGateway {
+class OnPhoneAuth(context: Context) : AuthGateway {
     private val prefs = context.getSharedPreferences("phone_accounts", Context.MODE_PRIVATE)
 
     override suspend fun signUp(email: String, password: String): AuthResult = withContext(Dispatchers.Default) {
@@ -37,7 +37,8 @@ class OnPhoneAuth(context: Context, private val live: AuthGateway) : AuthGateway
     }
 
     override suspend fun signIn(email: String, password: String): AuthResult {
-        val kept = prefs.getString(email.lowercase(), null)?.split('|') ?: return live.signIn(email, password)
+        val kept = prefs.getString(email.lowercase(), null)?.split('|')
+            ?: return AuthResult.Failure(AuthProblem.WrongCredentials)
         return withContext(Dispatchers.Default) {
             val same = MessageDigest.isEqual(hash(password, bytes(kept[1])), bytes(kept[2]))
             if (same) AuthResult.Success(Session(kept[0], email, MARK, MARK))
@@ -45,15 +46,14 @@ class OnPhoneAuth(context: Context, private val live: AuthGateway) : AuthGateway
         }
     }
 
-    override suspend fun sendPasswordReset(email: String): AuthProblem? =
-        if (prefs.contains(email.lowercase())) AuthProblem.Unknown else live.sendPasswordReset(email)
+    override suspend fun sendPasswordReset(email: String): AuthProblem? = AuthProblem.Unknown
 
     override suspend fun sendConfirmation(session: Session, language: String): AuthProblem? = null
 
     override suspend fun confirmed(session: Session): Boolean = true
 
     override suspend fun renew(session: Session): AuthResult =
-        if (session.userId.startsWith(MARK)) AuthResult.Success(session) else live.renew(session)
+        if (session.isOnPhone()) AuthResult.Success(session) else AuthResult.Failure(AuthProblem.WrongCredentials)
 
     fun erase(userId: String): Boolean {
         val name = prefs.all.entries.firstOrNull { (it.value as? String)?.startsWith("$userId|") == true }?.key ?: return false

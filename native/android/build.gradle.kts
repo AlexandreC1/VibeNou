@@ -1,17 +1,7 @@
-import groovy.json.JsonSlurper
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
-}
-
-val google = JsonSlurper().parse(rootDir.resolve("../android/app/google-services.json")) as Map<*, *>
-
-val firebaseKey: String = run {
-    val client = (google["client"] as List<*>).first() as Map<*, *>
-    val key = (client["api_key"] as List<*>).first() as Map<*, *>
-    key["current_key"] as String
 }
 
 android {
@@ -22,11 +12,10 @@ android {
         applicationId = "com.vibenou.vibenou"
         minSdk = 26
         targetSdk = 36
-        versionCode = 101
-        versionName = "2.0.0-preview2"
-        buildConfigField("String", "FIREBASE_KEY", "\"$firebaseKey\"")
+        versionCode = 102
+        versionName = "2.0.0-preview3"
         buildConfigField("String", "LAB", "\"\"")
-        listOf("PUSH_APP", "PUSH_PROJECT", "PUSH_SENDER").forEach { buildConfigField("String", it, "\"\"") }
+        listOf("PUSH_APP", "PUSH_KEY", "PUSH_PROJECT", "PUSH_SENDER").forEach { buildConfigField("String", it, "\"\"") }
     }
 
     signingConfigs {
@@ -39,13 +28,6 @@ android {
     }
 
     buildTypes {
-        release {
-            val project = google["project_info"] as Map<*, *>
-            val client = ((google["client"] as List<*>).first() as Map<*, *>)["client_info"] as Map<*, *>
-            buildConfigField("String", "PUSH_APP", "\"${client["mobilesdk_app_id"]}\"")
-            buildConfigField("String", "PUSH_PROJECT", "\"${project["project_id"]}\"")
-            buildConfigField("String", "PUSH_SENDER", "\"${project["project_number"]}\"")
-        }
         debug {
             applicationIdSuffix = ".preview"
             signingConfig = signingConfigs.getByName("preview")
@@ -57,7 +39,6 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.getByName("preview")
-            listOf("PUSH_APP", "PUSH_PROJECT", "PUSH_SENDER").forEach { buildConfigField("String", it, "\"\"") }
         }
         create("lab") {
             initWith(getByName("preview"))

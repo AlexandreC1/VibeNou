@@ -133,7 +133,7 @@ service cloud.firestore {
                data.age is int && data.age >= 18 && data.age <= 120 &&
                data.get('from', '') is string && data.get('from', '').size() <= 60 &&
                data.get('livesIn', '') is string && data.get('livesIn', '').size() <= 60 &&
-               data.get('moments', []) is list && data.get('moments', []).size() <= 6 &&
+               data.get('moments', []) is list && data.get('moments', []).size() <= 9 &&
                data.get('interests', []) is list && data.get('interests', []).size() <= 20 &&
                data.photoHidden is bool &&
                data.get('hasPhoto', false) is bool &&

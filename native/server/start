@@ -1,0 +1,29 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+new() { od -An -tx1 -N"$1" /dev/urandom | tr -d ' \n'; }
+if [ ! -f .env ]; then
+  umask 077
+  cat > .env <<END
+API_SITE=${API_SITE:-http://localhost}
+PHOTO_SITE=${PHOTO_SITE:-http://photos.localhost}
+BUCKET_PUBLIC_URL=${PHOTO_SITE:-http://photos.localhost}
+OWNER_PASSWORD=$(new 24)
+API_PASSWORD=$(new 24)
+DESK_PASSWORD=$(new 24)
+SECRET_KEY=$(new 32)
+COMPOSE_PROFILES=own-bucket
+BUCKET_URL=http://bucket:3900
+BUCKET_REGION=garage
+BUCKET_KEY=GK$(new 12)
+BUCKET_SECRET=$(new 32)
+GARAGE_ADMIN=http://bucket:3903
+GARAGE_TOKEN=$(new 32)
+GARAGE_RPC_SECRET=$(new 32)
+API_COPIES=1
+MAIL_URL=
+MAIL_FROM=VibeNou <noreply@localhost>
+PUSH_ACCOUNT=
+END
+fi
+docker compose up -d --build --wait "$@"
