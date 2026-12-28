@@ -7,6 +7,6 @@ export class No extends Error {
   }
 }
 
-const known = { VN403: 403, VN409: 409 }
+const known = { VN401: 401, VN403: 403, VN404: 404, VN409: 409 }
 
 export const refusal = (error) => (known[error.code] ? new No(known[error.code], error.message) : null)

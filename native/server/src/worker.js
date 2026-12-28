@@ -49,6 +49,7 @@ export function worker({ db, bucket, mail, warn, push, note = () => {} }) {
       await db.ask('delete from app.codes where until < now()')
       await db.ask("delete from app.sessions where seen_at < now() - interval '60 days'")
       await db.ask("select app.forget('30 days')")
+      await db.ask("select app.tidy('12 months')")
       await db.ask("delete from app.jobs where tries >= 12 and due_at < now() - interval '14 days'")
     }
     return jobs.length

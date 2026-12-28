@@ -38,10 +38,14 @@ create table app.reports (
   words text not null check (length(words) between 1 and 500),
   lines jsonb not null default '[]' check (jsonb_typeof(lines) = 'array' and jsonb_array_length(lines) <= 30),
   at timestamptz not null default now(),
-  state text not null default 'new' check (state in ('new', 'read', 'closed')),
+  closed_at timestamptz,
+  outcome text check (outcome in ('nothing', 'held')),
+  note text not null default '' check (length(note) <= 1000),
+  check ((closed_at is null) = (outcome is null)),
   check (reporter_id <> about_id)
 );
-create index on app.reports (state, at);
+create index on app.reports (at) where closed_at is null;
+create index on app.reports (closed_at desc) where closed_at is not null;
 create index on app.reports (about_id);
 
 create table app.devices (

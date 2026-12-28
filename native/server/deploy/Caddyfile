@@ -25,3 +25,11 @@
 	}
 	respond 405
 }
+
+{$REVIEW_SITE} {
+	encode zstd gzip
+	reverse_proxy review:8080 {
+		header_up X-Forwarded-For {remote_host}
+	}
+	header Strict-Transport-Security "max-age=31536000"
+}

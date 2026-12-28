@@ -13,8 +13,10 @@ export function settings(env = process.env) {
     port: Number(env.PORT ?? 8080),
     host: env.HOST ?? '0.0.0.0',
     key: need('SECRET_KEY'),
-    database: need('DATABASE_URL'),
+    database: secret('DATABASE_URL', env),
     desk: secret('DESK_URL', env),
+    review: secret('REVIEW_URL', env),
+    reviewSite: env.REVIEW_SITE,
     connections: Number(env.DATABASE_CONNECTIONS ?? 10),
     bucket: {
       inside: need('BUCKET_URL'),

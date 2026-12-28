@@ -60,6 +60,7 @@ services:
       OWNER_URL: postgres://postgres:${OWNER_PASSWORD:?}@db/vibenou
       API_PASSWORD: ${API_PASSWORD:?}
       DESK_PASSWORD: ${DESK_PASSWORD:?}
+      REVIEW_PASSWORD: ${REVIEW_PASSWORD:?}
       GARAGE_ADMIN: ${GARAGE_ADMIN:-}
       GARAGE_TOKEN: ${GARAGE_TOKEN:-}
       GARAGE_ROOM: ${GARAGE_ROOM:-20000000000}
@@ -107,6 +108,28 @@ services:
     depends_on:
       prepare: { condition: service_completed_successfully }
 
+  review:
+    <<: *app
+    command: ["node", "src/start.js", "review"]
+    environment:
+      REVIEW_URL: postgres://vibenou_review:${REVIEW_PASSWORD:?}@db/vibenou
+      REVIEW_SITE: ${REVIEW_SITE:-http://reports.localhost}
+      SECRET_KEY: ${SECRET_KEY:?}
+      BUCKET_URL: ${BUCKET_URL:?}
+      BUCKET_PUBLIC_URL: ${BUCKET_PUBLIC_URL:-}
+      BUCKET_NAME: ${BUCKET_NAME:-vibenou-photos}
+      BUCKET_REGION: ${BUCKET_REGION:-auto}
+      BUCKET_KEY: ${BUCKET_KEY:?}
+      BUCKET_SECRET: ${BUCKET_SECRET:?}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+    depends_on:
+      prepare: { condition: service_completed_successfully }
+
   guard:
     <<: *app
     image: vibenou-guard
@@ -139,6 +162,7 @@ services:
     environment:
       API_SITE: ${API_SITE:?}
       PHOTO_SITE: ${PHOTO_SITE:-http://photos.localhost}
+      REVIEW_SITE: ${REVIEW_SITE:-http://reports.localhost}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - door:/data

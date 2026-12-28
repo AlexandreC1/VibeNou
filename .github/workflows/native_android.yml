@@ -51,6 +51,8 @@ jobs:
           docker rm -f pg garage
           env -i PATH="$PATH" HOME="$HOME" ./start || { docker compose logs --tail 40; exit 1; }
           curl -sf http://localhost/ready
+          curl -sf -H "Host: reports.localhost" http://localhost/sign-in | grep -q "authenticator app"
+          ./start staff list
           docker compose ps
       - name: Write the true result
         if: always()

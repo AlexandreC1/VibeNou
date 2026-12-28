@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.update
 
 const val MAIL_CODE = 6
 
-enum class SignInNotice { NeedEmail, NeedPassword, WrongCredentials, TooManyTries, Offline, Unknown, PasswordChanged, Erased }
+enum class SignInNotice { NeedEmail, NeedPassword, WrongCredentials, TooManyTries, Suspended, Offline, Unknown, PasswordChanged, Erased }
 
 data class SignInState(
     val email: String = "",
@@ -164,6 +164,7 @@ class SignInModel(
     private fun AuthProblem.toNotice(): SignInNotice = when (this) {
         AuthProblem.WrongCredentials -> SignInNotice.WrongCredentials
         AuthProblem.TooManyTries -> SignInNotice.TooManyTries
+        AuthProblem.Suspended -> SignInNotice.Suspended
         AuthProblem.Offline -> SignInNotice.Offline
         else -> SignInNotice.Unknown
     }

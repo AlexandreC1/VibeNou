@@ -7,7 +7,7 @@ data class Session(val userId: String, val email: String, val token: String, val
 val Session.stepOn: Boolean get() = step != Step.Off
 val Session.needsCode: Boolean get() = step == Step.Asked
 
-enum class AuthProblem { WrongCredentials, EmailTaken, WeakPassword, TooManyTries, WrongCode, Offline, Unknown }
+enum class AuthProblem { WrongCredentials, EmailTaken, WeakPassword, TooManyTries, WrongCode, Suspended, Offline, Unknown }
 
 sealed interface AuthResult {
     data class Success(val session: Session) : AuthResult

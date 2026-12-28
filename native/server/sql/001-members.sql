@@ -9,6 +9,7 @@ create table app.members (
   password text not null,
   confirmed_at timestamptz,
   closed_at timestamptz,
+  held_at timestamptz,
   language text not null default 'ht' check (language in ('ht', 'fr', 'en')),
   born date check (born > '1900-01-01'),
   gender text check (gender in ('female', 'male')),

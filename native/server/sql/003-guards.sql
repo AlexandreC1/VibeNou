@@ -1,5 +1,5 @@
 create function app.confirmed() returns boolean language sql stable security definer set search_path = app, pg_temp as
-$$ select exists (select from app.members where id = app.me() and confirmed_at is not null and closed_at is null) $$;
+$$ select exists (select from app.members where id = app.me() and confirmed_at is not null and closed_at is null and held_at is null) $$;
 
 create function app.apart(other uuid) returns boolean language sql stable security definer set search_path = app, pg_temp as
 $$ select exists (select from app.blocks where member_id = app.me() and other_id = other)
@@ -14,14 +14,14 @@ $$ select exists (select from app.rooms where a = least(app.me(), other) and b =
 
 create function app.sees(other uuid) returns boolean language sql stable security definer set search_path = app, pg_temp as
 $$ select app.confirmed() and app.known(other) and not app.apart(other)
-      and exists (select from app.members where id = other and closed_at is null) $$;
+      and exists (select from app.members where id = other and closed_at is null and held_at is null) $$;
 
 create function app.cards(ids uuid[]) returns table (
   id uuid, name text, age int, "from" text, "livesIn" text, interests text[], moments jsonb, "photoHidden" boolean, "hasPhoto" boolean, state text, key text
 ) language sql stable security definer set search_path = app, pg_temp as
 $$ with me as materialized (select app.me() as id where app.confirmed()),
   open as (
-    select m.id, m.born from me cross join unnest(ids) as wanted (id) join app.members m on m.id = wanted.id and m.closed_at is null
+    select m.id, m.born from me cross join unnest(ids) as wanted (id) join app.members m on m.id = wanted.id and m.closed_at is null and m.held_at is null
     where (exists (select from app.met k where k.member_id = me.id and k.other_id = m.id)
         or exists (select from app.rooms r where r.a = least(me.id, m.id) and r.b = greatest(me.id, m.id)))
       and not exists (select from app.blocks x where x.member_id = me.id and x.other_id = m.id)
@@ -41,7 +41,7 @@ declare
 begin
   if not app.confirmed() then raise exception 'confirm' using errcode = 'VN409'; end if;
   perform pg_advisory_xact_lock(hashtextextended(app.me()::text, 1));
-  return query select m.other_id from app.met m join app.members o on o.id = m.other_id and o.closed_at is null
+  return query select m.other_id from app.met m join app.members o on o.id = m.other_id and o.closed_at is null and o.held_at is null
     where m.member_id = app.me() and m.day = today and not app.apart(m.other_id) order by m.place;
   if found or exists (select from app.met where member_id = app.me() and day = today) then return; end if;
 
@@ -60,7 +60,7 @@ begin
     cross join lateral (
       select m.id from app.members m
       where m.gender = looking.gender and coalesce(m.seeking, 'any') = back.seeking
-        and m.confirmed_at is not null and m.closed_at is null and m.gender is not null and m.id <> mine.id
+        and m.confirmed_at is not null and m.closed_at is null and m.held_at is null and m.gender is not null and m.id <> mine.id
         and m.id <> all (past)
       order by m.active_at desc limit 60
     ) near
@@ -98,7 +98,7 @@ begin
   end if;
 
   if app.apart(other) or not exists (select from app.profiles where member_id = other)
-     or not exists (select from app.members where id = other and closed_at is null)
+     or not exists (select from app.members where id = other and closed_at is null and held_at is null)
      or room.closed_by is not null or room.left_at is not null then
     raise exception 'closed' using errcode = 'VN403';
   end if;
@@ -197,16 +197,16 @@ begin
   return cardinality(gone);
 end $$;
 
-create function app.enter(address text) returns table (id uuid, password text, confirmed boolean, lock boolean)
+create function app.enter(address text) returns table (id uuid, password text, confirmed boolean, lock boolean, held boolean)
 language sql stable security definer set search_path = app, pg_temp as
-$$ select m.id, m.password, m.confirmed_at is not null, coalesce(l.is_on, false)
+$$ select m.id, m.password, m.confirmed_at is not null, coalesce(l.is_on, false), m.held_at is not null
    from app.members m left join app.locks l on l.member_id = m.id where m.email = lower(address) and m.closed_at is null $$;
 
 create function app.whose(hash bytea) returns table (id uuid, email text, confirmed boolean, passed boolean, lock boolean, proved_at timestamptz, seen_at timestamptz)
 language sql stable security definer set search_path = app, pg_temp as
 $$ select m.id, m.email, m.confirmed_at is not null, s.passed, coalesce(l.is_on, false), s.proved_at, s.seen_at
    from app.sessions s join app.members m on m.id = s.member_id left join app.locks l on l.member_id = m.id
-   where s.token = hash and m.closed_at is null and s.seen_at > now() - interval '60 days' $$;
+   where s.token = hash and m.closed_at is null and m.held_at is null and s.seen_at > now() - interval '60 days' $$;
 
 create function app.answer(who uuid, wanted text, given bytea) returns boolean language plpgsql security definer set search_path = app, pg_temp as $$
 declare kept app.codes;

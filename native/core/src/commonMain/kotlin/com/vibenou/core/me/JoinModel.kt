@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.update
 enum class JoinStep { Account, About, Seeking, Interests, Words, Photo, Confirm }
 
 enum class JoinNotice {
-    NeedEmail, NeedPassword, EmailTaken, WeakPassword, TooManyTries, NeedName, NeedBirth, TooYoung,
+    NeedEmail, NeedPassword, EmailTaken, WeakPassword, TooManyTries, Suspended, NeedName, NeedBirth, TooYoung,
     NeedPlace, NeedChoice, NeedCode, WrongCode, SentAgain, Offline, Unknown,
 }
 
@@ -230,6 +230,7 @@ class JoinModel(
     private fun AuthProblem.toNotice() = when (this) {
         AuthProblem.EmailTaken -> JoinNotice.EmailTaken
         AuthProblem.WeakPassword -> JoinNotice.WeakPassword
+        AuthProblem.Suspended -> JoinNotice.Suspended
         AuthProblem.WrongCode -> JoinNotice.WrongCode
         AuthProblem.TooManyTries -> JoinNotice.TooManyTries
         AuthProblem.Offline -> JoinNotice.Offline

@@ -96,7 +96,7 @@ class SignInTest {
     fun namesEachProblem() = runTest {
         val expected = mapOf(
             401 to "wrong" to AuthProblem.WrongCredentials, 429 to "slow" to AuthProblem.TooManyTries,
-            409 to "taken" to AuthProblem.EmailTaken, 500 to "broken" to AuthProblem.Unknown,
+            409 to "taken" to AuthProblem.EmailTaken, 403 to "held" to AuthProblem.Suspended, 500 to "broken" to AuthProblem.Unknown,
         )
         expected.forEach { (answer, problem) ->
             val auth = ServerAuth(server { answer.first to """{"reason":"${answer.second}"}""" }) { "ht" }

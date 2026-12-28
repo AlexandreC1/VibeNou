@@ -7,10 +7,12 @@ if [ ! -f .env ]; then
   cat > .env <<END
 API_SITE=${API_SITE:-http://localhost}
 PHOTO_SITE=${PHOTO_SITE:-http://photos.localhost}
+REVIEW_SITE=${REVIEW_SITE:-http://reports.localhost}
 BUCKET_PUBLIC_URL=${PHOTO_SITE:-http://photos.localhost}
 OWNER_PASSWORD=$(new 24)
 API_PASSWORD=$(new 24)
 DESK_PASSWORD=$(new 24)
+REVIEW_PASSWORD=$(new 24)
 SECRET_KEY=$(new 32)
 COMPOSE_PROFILES=own-bucket
 BUCKET_URL=http://bucket:3900
@@ -34,5 +36,9 @@ BACKUP_ACCESS_SECRET=
 BACKUP_KEY=$(new 32)
 BACKUP_DAYS=14
 END
+fi
+if [ "${1:-}" = staff ]; then
+  shift
+  exec docker compose run --rm --no-deps -T prepare node src/staff.js "$@"
 fi
 docker compose up -d --build --wait "$@"

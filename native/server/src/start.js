@@ -3,6 +3,7 @@ import { bucket } from './bucket.js'
 import { connect } from './db.js'
 import { mailer, warner } from './mail.js'
 import { push } from './push.js'
+import { review } from './review.js'
 import { settings } from './settings.js'
 import { worker } from './worker.js'
 
@@ -17,6 +18,11 @@ if (process.argv[2] === 'worker') {
   hands.start()
   say(30, { msg: 'worker ready' })
   stop = async () => { await hands.stop(); await db.close() }
+} else if (process.argv[2] === 'review') {
+  const db = connect(kept.review, 3)
+  const page = review({ db, key: kept.key, bucket: photos, site: kept.reviewSite, photos: kept.bucket.outside, note: (error) => say(50, { msg: 'review', code: error.code, message: error.message }) })
+  await page.listen({ port: kept.port, host: kept.host })
+  stop = async () => { await page.close(); await db.close() }
 } else {
   const db = connect(kept.database, kept.connections)
   const app = build({ db, key: kept.key, bucket: photos, database: kept.database, logger: !kept.quiet })

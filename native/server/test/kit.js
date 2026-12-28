@@ -7,6 +7,7 @@ import { connect } from '../src/db.js'
 import { prepareGarage } from '../src/garage.js'
 import { migrate } from '../src/migrate.js'
 import { push } from '../src/push.js'
+import { review } from '../src/review.js'
 import { keeper } from '../src/words.js'
 import { worker } from '../src/worker.js'
 
@@ -35,7 +36,7 @@ export async function world() {
     if (role) { url.username = role; url.password = 'pass' }
     return url.toString()
   }
-  await migrate(at(), { vibenou_api: 'pass', vibenou_desk: 'pass' })
+  await migrate(at(), { vibenou_api: 'pass', vibenou_desk: 'pass', vibenou_review: 'pass' })
   if (env.GARAGE_ADMIN) {
     await prepareGarage({ admin: env.GARAGE_ADMIN, token: env.GARAGE_TOKEN, name: 'vibenou-photos', key: env.BUCKET_KEY, secret: env.BUCKET_SECRET, room: 1e9 })
   }
@@ -48,6 +49,11 @@ export async function world() {
     await app.listen({ port: 0, host: '127.0.0.1' })
     copies.push({ db, app, url: `http://127.0.0.1:${app.server.address().port}` })
   }
+
+  const desks = connect(at('vibenou_review'), 3)
+  const troubles = []
+  const page = review({ db: desks, key: KEY, bucket: photos, site: 'http://review.test', photos: env.BUCKET_URL, note: (one) => troubles.push(one) })
+  await page.listen({ port: 0, host: '127.0.0.1' })
 
   const letters = []
   const knocks = []
@@ -68,7 +74,6 @@ export async function world() {
   await new Promise((go) => google.listen(0, '127.0.0.1', go))
   const safe = keeper(KEY)
   const desk = connect(at('vibenou_desk'), 3)
-  const troubles = []
   const hands = worker({
     db: desk, bucket: photos, push: push({ url: `http://127.0.0.1:${google.address().port}` }), note: (one) => troubles.push(one),
     mail: async (one) => { letters.push({ ...one, code: safe.open(one.code) }) },
@@ -118,10 +123,12 @@ export async function world() {
   })
 
   return {
-    ask, member, meet, listen, owner, letters, knocks, dead, troubles, copies, photos,
+    ask, member, meet, listen, owner, letters, knocks, dead, troubles, copies, photos, desks, ownerUrl: at(), reviewUrl: `http://127.0.0.1:${page.server.address().port}`,
     work: async () => { while (await hands.round()) await wait(1) },
     async close() {
       for (const { app, db } of copies) { await app.close(); await db.close() }
+      await page.close()
+      await desks.close()
       await desk.close()
       await owner.end()
       google.close()

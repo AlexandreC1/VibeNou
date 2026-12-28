@@ -98,6 +98,7 @@ class ServerAuth(private val server: Server, private val language: () -> String)
         offline -> AuthProblem.Offline
         reason == "wrong" -> AuthProblem.WrongCredentials
         reason == "taken" -> AuthProblem.EmailTaken
+        reason == "held" -> AuthProblem.Suspended
         reason == "slow" -> AuthProblem.TooManyTries
         reason == "code" -> AuthProblem.WrongCode
         else -> AuthProblem.Unknown

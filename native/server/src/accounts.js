@@ -32,6 +32,7 @@ export function accounts(app, { db, limit, out, key }) {
   app.post('/v1/auth/join', body(['email', 'password'], { email, password: { ...password, minLength: 8 }, language }), async (request, reply) => {
     await limit(`join:${request.ip}`, '1 hour', 60)
     const address = request.body.email.toLowerCase()
+    if ((await db.ask('select app.barred($1) as yes', [safe.mark(`barred:${address}`)]))[0].yes) throw new No(403, 'held')
     const kept = await lockAway(request.body.password)
     const id = crypto.randomUUID()
     try {
@@ -51,6 +52,7 @@ export function accounts(app, { db, limit, out, key }) {
     await limit(`enter:${address}`, '15 minutes', 10)
     const [who] = await db.ask('select * from app.enter($1)', [address])
     if (!await opens(request.body.password, who?.password)) throw new No(401, 'wrong')
+    if (who.held) throw new No(403, 'held')
     return { id: who.id, email: address, token: await open(who.id, !who.lock), step: who.lock }
   })
 
@@ -64,8 +66,8 @@ export function accounts(app, { db, limit, out, key }) {
     const address = request.body.email.toLowerCase()
     await limit(`forgot:${request.ip}`, '1 hour', 20)
     await limit(`forgot:${address}`, '1 hour', 4)
-    const [who] = await db.ask('select id from app.enter($1)', [address])
-    if (who) await letter(who.id, address, 'reset', request.body.language ?? 'ht')
+    const [who] = await db.ask('select id, held from app.enter($1)', [address])
+    if (who && !who.held) await letter(who.id, address, 'reset', request.body.language ?? 'ht')
     return {}
   })
 
@@ -74,8 +76,8 @@ export function accounts(app, { db, limit, out, key }) {
     await limit(`reset:${request.ip}`, '1 hour', 30)
     await limit(`reset:${address}`, '1 hour', 15)
     const kept = await lockAway(request.body.password)
-    const [who] = await db.ask('select id from app.enter($1)', [address])
-    if (!who || !await right(who.id, 'reset', request.body.code)) throw new No(400, 'code')
+    const [who] = await db.ask('select id, held from app.enter($1)', [address])
+    if (!who || who.held || !await right(who.id, 'reset', request.body.code)) throw new No(400, 'code')
     await db.as(who.id, async (ask) => {
       await ask('update app.members set password = $2 where id = $1', [who.id, kept])
       await ask('delete from app.sessions where member_id = $1', [who.id])
