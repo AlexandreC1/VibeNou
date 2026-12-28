@@ -139,7 +139,7 @@ fun Facade(
                 swing = { swing.value },
                 tilt = { tilt.value },
                 pan = { scroll.value * 0.06f },
-                modifier = Modifier.padding(horizontal = 22.dp).fillMaxWidth().height(viewport * 0.53f)
+                modifier = Modifier.padding(horizontal = 22.dp).fillMaxWidth().height(viewport * 0.42f)
                     .semantics { contentDescription = copy.shutterOf(person.name, person.shutters) },
             )
             Box(
@@ -163,7 +163,7 @@ fun Facade(
             if (both.isNotEmpty()) {
                 Words("${copy.bothLike} ${both.joinToString(", ")}", Type.body(17), ink, Modifier.padding(horizontal = 24.dp, vertical = 2.dp))
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(18.dp))
             person.moments.forEachIndexed { i, moment ->
                 when (moment) {
                     is Moment.Words -> Said(moment, onColor = i % 2 == 1, paint = paint) { onWrite(moment.prompt) }

@@ -102,6 +102,14 @@ def swipe_up(amount=0.45):
     time.sleep(1.2)
 
 
+def swipe_down():
+    size = re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1]
+    w, h = int(size[0]), int(size[1])
+    for _ in range(2):
+        sh(f"input swipe {w // 2} {int(h * .3)} {w // 2} {int(h * .75)} 300")
+        time.sleep(0.8)
+
+
 def demo():
     sh("settings put global sysui_demo_allowed 1")
     base = "am broadcast -a com.android.systemui.demo -e command"
@@ -168,6 +176,7 @@ def main():
     time.sleep(1.5)
     expect("Ekri Widlyne")
 
+    swipe_down()
     tap("Pèsyèn mwen", wait=1.8)
     shot("16-my-shutters")
     tap("Louvri", wait=1.5)
