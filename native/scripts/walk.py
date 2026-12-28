@@ -150,9 +150,10 @@ def type_in(field, text, **how):
 def finish():
     say(sh(f"dumpsys meminfo {APP} | grep -E 'TOTAL PSS|TOTAL:'"))
     crashes = sh("logcat -d -b crash").strip()
-    say(f"crash log: {crashes or 'empty'}")
-    if crashes:
-        raise RuntimeError("the app crashed")
+    crashed = sorted(set(re.findall(r"(?:Cmdline|Process): ([\w.:]+)", crashes)))
+    say(f"crash log: {', '.join(crashed) or crashes or 'empty'}")
+    if any(name.startswith(APP) for name in crashed) or (crashes and not crashed):
+        raise RuntimeError(f"the app crashed\n{crashes[:6000]}")
 
 
 def big_photo():
