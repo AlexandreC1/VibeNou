@@ -41,7 +41,10 @@ class TodayModel(
 
     suspend fun load() {
         mutable.update { it.copy(loading = true, failed = false) }
-        when (val kept = repository().today()) {
+        val source = repository()
+        val kept = source.today()
+        if (repository() !== source) return
+        when (kept) {
             is Kept.No -> mutable.update { it.copy(loading = false, failed = true) }
             is Kept.Yes -> {
                 mutable.update { it.copy(loading = false, people = kept.value) }

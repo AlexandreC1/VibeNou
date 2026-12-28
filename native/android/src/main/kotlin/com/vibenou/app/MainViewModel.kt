@@ -56,6 +56,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val mutablePhotoFailed = MutableStateFlow(false)
     val photoFailed: StateFlow<Boolean> = mutablePhotoFailed.asStateFlow()
 
+    private var shownTo: String? = null
+
     init {
         today.setMyPhoto(app.settings.photo)
         loadMe()
@@ -78,7 +80,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun startOver() {
+        val who = app.vault.read()?.userId
+        if (who == shownTo) return
+        shownTo = who
+        today.clear()
+        chat.clear()
+        safety.clear()
+    }
+
     private suspend fun loadPeople() {
+        startOver()
         val now = me.state.value
         if (app.withMembers && (now.profile == null || now.unconfirmed)) return
         coroutineScope {
@@ -208,7 +220,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         when {
             me.state.value.email == null -> loadMe()
-            today.state.value.people.isEmpty() -> viewModelScope.launch { loadPeople() }
+            today.state.value.people.isEmpty() || shownTo != session.userId -> viewModelScope.launch { loadPeople() }
         }
     }
 
@@ -234,9 +246,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun leave() {
         signIn.signOut()
         me.clear()
-        chat.clear()
-        safety.clear()
-        today.clear()
+        startOver()
         viewModelScope.launch { loadPeople() }
         app.settings.write(null)
         app.settings.photo = PhotoChoice.Hidden

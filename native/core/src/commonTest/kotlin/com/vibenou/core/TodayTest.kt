@@ -59,6 +59,27 @@ class TodayTest {
     }
 
     @Test
+    fun neverMixesSamplesIntoAMembersDay() = runTest {
+        val members = object : TodayRepository {
+            override suspend fun today(): Kept<List<Person>> = Kept.Yes(emptyList())
+        }
+        var now: TodayRepository = samples
+        val leaving = object : TodayRepository {
+            override suspend fun today(): Kept<List<Person>> {
+                now = members
+                return Kept.Yes(samplePeople)
+            }
+        }
+        now = leaving
+        val model = TodayModel({ now }, { samples }, writer)
+        model.load()
+        assertTrue(model.state.value.people.isEmpty())
+        model.load()
+        assertTrue(model.state.value.people.isEmpty())
+        assertFalse(model.state.value.loading)
+    }
+
+    @Test
     fun writesOneTrimmedNote() = runTest {
         val model = model()
         val person = samplePeople.first()
