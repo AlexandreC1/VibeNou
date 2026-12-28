@@ -110,6 +110,15 @@ def swipe_down():
         time.sleep(0.8)
 
 
+def online():
+    for _ in range(60):
+        if "VALIDATED" in sh("dumpsys connectivity | grep -E 'NetworkAgentInfo.*VALIDATED' | head -1"):
+            say("ok online")
+            return
+        time.sleep(1)
+    raise RuntimeError("phone has no internet")
+
+
 def demo():
     sh("settings put global sysui_demo_allowed 1")
     base = "am broadcast -a com.android.systemui.demo -e command"
@@ -124,6 +133,7 @@ def main():
     adb("install", "-r", APK)
     sh("settings put secure show_ime_with_hard_keyboard 1")
     demo()
+    online()
     launch()
     shot("01-signin")
 
@@ -137,6 +147,7 @@ def main():
     shot("03-signin-password")
     sh("input keyevent 66")
     time.sleep(4)
+    expect("Imèl la oswa modpas la pa bon.")
     texts = [n.get("text") for n in nodes() if n.get("text")]
     say(f"after wrong password: {texts}")
     shot("04-signin-refused")

@@ -10,6 +10,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import kotlinx.io.IOException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -32,8 +33,10 @@ class FirebaseAuthGateway(
         }
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (e: IOException) {
         AuthResult.Failure(AuthProblem.Offline)
+    } catch (e: Exception) {
+        AuthResult.Failure(AuthProblem.Unknown)
     }
 
     override suspend fun sendPasswordReset(email: String): AuthProblem? = try {
@@ -41,8 +44,10 @@ class FirebaseAuthGateway(
         if (response.status.isSuccess()) null else problemOf(response.bodyAsText())
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (e: IOException) {
         AuthProblem.Offline
+    } catch (e: Exception) {
+        AuthProblem.Unknown
     }
 
     private suspend fun post(action: String, body: String): HttpResponse =

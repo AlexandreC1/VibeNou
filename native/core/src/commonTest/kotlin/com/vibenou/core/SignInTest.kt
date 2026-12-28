@@ -13,6 +13,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -63,6 +64,15 @@ class SignInTest {
     }
 
     @Test
+    fun onlyNetworkFailuresReadAsOffline() = runTest {
+        val cut = FirebaseAuthGateway(HttpClient(MockEngine { throw IOException("cut") }), "key")
+        assertEquals(AuthProblem.Offline, assertIs<AuthResult.Failure>(cut.signIn("a@b.ht", "x")).problem)
+        assertEquals(AuthProblem.Offline, cut.sendPasswordReset("a@b.ht"))
+        val odd = gateway(HttpStatusCode.OK, """{"mfaPendingCredential":"m"}""")
+        assertEquals(AuthProblem.Unknown, assertIs<AuthResult.Failure>(odd.signIn("a@b.ht", "x")).problem)
+    }
+
+    @Test
     fun mapsFirebaseErrors() = runTest {
         val expected = mapOf(
             "INVALID_LOGIN_CREDENTIALS" to AuthProblem.WrongCredentials,
@@ -74,12 +84,6 @@ class SignInTest {
             val result = assertIs<AuthResult.Failure>(error(code).signIn("a@b.ht", "x"))
             assertEquals(problem, result.problem)
         }
-    }
-
-    @Test
-    fun reportsOffline() = runTest {
-        val gateway = FirebaseAuthGateway(HttpClient(MockEngine { throw RuntimeException("no route") }), "key")
-        assertEquals(AuthResult.Failure(AuthProblem.Offline), gateway.signIn("a@b.ht", "x"))
     }
 
     @Test
