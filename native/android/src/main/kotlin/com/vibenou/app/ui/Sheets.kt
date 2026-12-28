@@ -116,6 +116,12 @@ fun WriteSheet(
                     }
                 },
             )
+            if (writing.failed) {
+                Words(
+                    copy.sendFailed, Type.body(16, strong = true), Color(0xFFA3240F),
+                    Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
             val left = NOTE_LIMIT - writing.text.length
             Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 QuietAction(copy.close, Paint.Night, Modifier.padding(end = 20.dp), onClick = onDismiss)

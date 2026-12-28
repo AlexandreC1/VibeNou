@@ -150,7 +150,7 @@ fun Facade(
                 buildAnnotatedString {
                     append(person.name)
                     append(' ')
-                    withStyle(SpanStyle(color = ink.copy(alpha = 0.62f))) { append(person.age.toString()) }
+                    withStyle(SpanStyle(color = ink.copy(alpha = 0.7f))) { append(person.age.toString()) }
                 },
                 Modifier.padding(start = 22.dp, end = 22.dp, top = 14.dp).semantics { heading() },
                 Type.display(62, 66).copy(color = ink),

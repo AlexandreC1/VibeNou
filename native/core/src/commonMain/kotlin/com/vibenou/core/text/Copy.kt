@@ -34,6 +34,7 @@ interface Copy {
     val send: String
     val sent: String
     val sentSample: String
+    val sendFailed: String
     val written: String
     val close: String
     val dayDone: String
@@ -79,6 +80,7 @@ private object KreyolCopy : Copy {
     override val send = "Voye"
     override val sent = "Li pati."
     override val sentSample = "Sa a se yon pwofil egzanp. Mesaj la rete sou telefòn ou."
+    override val sendFailed = "Mesaj la pa pati. Eseye ankò."
     override val written = "Ou ekri"
     override val close = "Fèmen"
     override val dayDone = "Se tout pou jodi a."
@@ -149,6 +151,7 @@ private object FrenchCopy : Copy {
     override val send = "Envoyer"
     override val sent = "C’est parti."
     override val sentSample = "C’est un profil d’exemple. Le message reste sur votre téléphone."
+    override val sendFailed = "Le message n’est pas parti. Réessayez."
     override val written = "Vous avez écrit à"
     override val close = "Fermer"
     override val dayDone = "C’est tout pour aujourd’hui."
@@ -219,6 +222,7 @@ private object EnglishCopy : Copy {
     override val send = "Send"
     override val sent = "It’s on its way."
     override val sentSample = "This is a sample profile. The message stays on your phone."
+    override val sendFailed = "It didn’t send. Try again."
     override val written = "You wrote to"
     override val close = "Close"
     override val dayDone = "That’s everyone for today."

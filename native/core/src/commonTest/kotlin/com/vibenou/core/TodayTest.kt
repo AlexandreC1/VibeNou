@@ -72,6 +72,7 @@ class TodayTest {
         assertFalse(model.send())
         assertEquals("Bonjou", model.state.value.writing?.text)
         assertFalse(model.state.value.writing!!.sent)
+        assertTrue(model.state.value.writing!!.failed)
     }
 
     @Test

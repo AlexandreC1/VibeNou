@@ -31,6 +31,7 @@ def say(text):
 def shot(name):
     (OUT / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p"))
     say(f"shot {name}")
+    describe()
 
 
 def nodes():
@@ -41,6 +42,15 @@ def nodes():
             return list(ET.fromstring(raw.decode()).iter("node"))
         time.sleep(1)
     return []
+
+
+def describe():
+    density = int(re.findall(r"\d+", sh("wm density"))[-1]) / 160
+    for node in nodes():
+        words = node.get("text") or node.get("content-desc")
+        if words:
+            x1, y1, x2, y2 = (round(int(v) / density) for v in re.findall(r"-?\d+", node.get("bounds")))
+            say(f"    {x1:>4} {y1:>4} {x2 - x1:>4}x{y2 - y1:<4} {words}")
 
 
 def find(text, last=False, partial=False):

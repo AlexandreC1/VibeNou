@@ -7,7 +7,13 @@ import kotlinx.coroutines.flow.update
 
 const val NOTE_LIMIT = 280
 
-data class Writing(val person: Person, val prompt: PromptId?, val text: String, val sent: Boolean) {
+data class Writing(
+    val person: Person,
+    val prompt: PromptId?,
+    val text: String = "",
+    val sent: Boolean = false,
+    val failed: Boolean = false,
+) {
     val canSend: Boolean get() = !sent && text.isNotBlank()
 }
 
@@ -37,11 +43,11 @@ class TodayModel(private val repository: TodayRepository, private val sender: No
     fun setMyShutters(level: ShutterLevel) = mutable.update { it.copy(myShutters = level) }
 
     fun startWriting(person: Person, prompt: PromptId?) =
-        mutable.update { it.copy(writing = Writing(person, prompt, "", false)) }
+        mutable.update { it.copy(writing = Writing(person, prompt)) }
 
     fun edit(text: String) = mutable.update { state ->
         val writing = state.writing ?: return@update state
-        if (writing.sent) state else state.copy(writing = writing.copy(text = text.take(NOTE_LIMIT)))
+        if (writing.sent) state else state.copy(writing = writing.copy(text = text.take(NOTE_LIMIT), failed = false))
     }
 
     fun stopWriting() = mutable.update { it.copy(writing = null) }
@@ -51,10 +57,11 @@ class TodayModel(private val repository: TodayRepository, private val sender: No
         val sent = runCatching {
             sender.send(Note(writing.person.id, writing.prompt, writing.text.trim()))
         }.isSuccess
-        if (sent) {
-            mutable.update {
-                it.copy(writing = writing.copy(sent = true), writtenTo = it.writtenTo + writing.person.id)
-            }
+        mutable.update {
+            it.copy(
+                writing = writing.copy(sent = sent, failed = !sent),
+                writtenTo = if (sent) it.writtenTo + writing.person.id else it.writtenTo,
+            )
         }
         return sent
     }
