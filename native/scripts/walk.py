@@ -1,0 +1,198 @@
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+APK, OUT = sys.argv[1], Path(sys.argv[2])
+APP = "com.vibenou.vibenou.preview"
+OUT.mkdir(parents=True, exist_ok=True)
+log = open(OUT / "log.txt", "w")
+
+
+def adb(*args, check=True):
+    done = subprocess.run(["adb", *args], capture_output=True, check=False)
+    if check and done.returncode:
+        raise RuntimeError(f"adb {args}: {done.stderr.decode()}")
+    return done.stdout
+
+
+def sh(command, check=False):
+    return adb("shell", command, check=check).decode(errors="replace")
+
+
+def say(text):
+    print(text, flush=True)
+    log.write(text + "\n")
+    log.flush()
+
+
+def shot(name):
+    (OUT / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p"))
+    say(f"shot {name}")
+
+
+def nodes():
+    for _ in range(4):
+        sh("uiautomator dump /sdcard/ui.xml")
+        raw = adb("exec-out", "cat", "/sdcard/ui.xml", check=False)
+        if raw.startswith(b"<?xml"):
+            return list(ET.fromstring(raw.decode()).iter("node"))
+        time.sleep(1)
+    return []
+
+
+def find(text, last=False, partial=False):
+    hits = []
+    for node in nodes():
+        for key in ("text", "content-desc"):
+            value = node.get(key) or ""
+            if value == text or (partial and text in value):
+                x1, y1, x2, y2 = map(int, re.findall(r"-?\d+", node.get("bounds")))
+                if x2 > x1 and y2 > y1:
+                    hits.append(((x1 + x2) // 2, (y1 + y2) // 2))
+                break
+    return (hits[-1] if last else hits[0]) if hits else None
+
+
+def tap(text, wait=1.2, **how):
+    for _ in range(8):
+        at = find(text, **how)
+        if at:
+            sh(f"input tap {at[0]} {at[1]}")
+            time.sleep(wait)
+            return
+        time.sleep(1)
+    shot(f"missing-{re.sub('[^a-zA-Z]', '', text)}")
+    raise RuntimeError(f"not on screen: {text}")
+
+
+def expect(text, **how):
+    for _ in range(12):
+        if find(text, **how):
+            say(f"ok {text}")
+            return
+        time.sleep(1)
+    shot(f"missing-{re.sub('[^a-zA-Z]', '', text)}")
+    raise RuntimeError(f"not on screen: {text}")
+
+
+def launch(clear=True):
+    if clear:
+        sh(f"pm clear {APP}")
+    sh(f"am start -W -n {APP}/com.vibenou.app.MainActivity")
+    time.sleep(3)
+
+
+def swipe_up(amount=0.45):
+    size = re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1]
+    w, h = int(size[0]), int(size[1])
+    sh(f"input swipe {w // 2} {int(h * .72)} {w // 2} {int(h * (.72 - amount))} 420")
+    time.sleep(1.2)
+
+
+def demo():
+    sh("settings put global sysui_demo_allowed 1")
+    base = "am broadcast -a com.android.systemui.demo -e command"
+    sh(f"{base} enter")
+    sh(f"{base} clock -e hhmm 1830")
+    sh(f"{base} battery -e level 100 -e plugged false")
+    sh(f"{base} network -e wifi show -e level 4")
+    sh(f"{base} notifications -e visible false")
+
+
+def main():
+    adb("install", "-r", APK)
+    sh("settings put secure show_ime_with_hard_keyboard 1")
+    demo()
+    launch()
+    shot("01-signin")
+
+    tap("Imèl")
+    sh("input text nobody@example.com")
+    time.sleep(1)
+    shot("02-signin-typing")
+    tap("Modpas")
+    sh("input text wrongpassword")
+    time.sleep(1)
+    shot("03-signin-password")
+    sh("input keyevent 66")
+    time.sleep(4)
+    texts = [n.get("text") for n in nodes() if n.get("text")]
+    say(f"after wrong password: {texts}")
+    shot("04-signin-refused")
+
+    launch()
+    sh("dumpsys gfxinfo %s reset" % APP)
+    at = find("Gade san kont")
+    subprocess.Popen(["adb", "shell", f"input tap {at[0]} {at[1]}"])
+    time.sleep(0.55)
+    shot("05-opening")
+    time.sleep(2.5)
+    expect("Ekri Nadège")
+    shot("06-nadege")
+    swipe_up()
+    shot("07-nadege-words")
+    tap("Reponn")
+    time.sleep(1.5)
+    sh("input text 'Manman%sm%smenm%sjan!'")
+    time.sleep(1)
+    shot("08-write")
+    tap("Voye", wait=2)
+    shot("09-sent")
+    tap("Fèmen")
+    expect("Ou ekri Nadège")
+    names = ["Ralph", "Mirlande", "Stanley", "Widlyne"]
+    for number, name in enumerate(names, 10):
+        tap("Pase", wait=2.2)
+        expect(f"Ekri {name}")
+        shot(f"{number}-{name.lower()}")
+    swipe_up()
+    shot("14-widlyne-words")
+    tap("Pase", wait=2.2)
+    expect("Se tout pou jodi a.")
+    shot("15-done")
+    say(sh(f"dumpsys gfxinfo {APP}")[:1800])
+    sh("input keyevent 4")
+    time.sleep(1.5)
+    expect("Ekri Widlyne")
+
+    tap("Pèsyèn mwen", wait=1.8)
+    shot("16-my-shutters")
+    tap("Louvri", wait=1.5)
+    shot("17-my-shutters-open")
+    tap("Français", wait=1.2)
+    shot("18-french")
+    sh("input keyevent 4")
+    time.sleep(1)
+
+    sh("wm size 720x1520")
+    sh("wm density 320")
+    time.sleep(2)
+    launch()
+    shot("20-small-signin")
+    tap("Gade san kont", wait=3)
+    shot("21-small-today")
+    sh("settings put system font_scale 2.0")
+    time.sleep(2)
+    launch()
+    shot("22-small-large-text-signin")
+    swipe_up()
+    tap("Gade san kont", wait=3)
+    shot("23-small-large-text-today")
+    swipe_up()
+    shot("24-small-large-text-words")
+    sh("settings put system font_scale 1.0")
+    sh("wm size reset")
+    sh("wm density reset")
+    say(sh(f"dumpsys meminfo {APP} | grep -E 'TOTAL PSS|TOTAL:'"))
+    crashes = sh("logcat -d -b crash")
+    say(f"crash log: {crashes.strip() or 'empty'}")
+
+
+try:
+    main()
+finally:
+    (OUT / "logcat.txt").write_text(sh("logcat -d -t 1500 *:W"))
+    log.close()
