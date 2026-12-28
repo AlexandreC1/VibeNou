@@ -6,6 +6,7 @@ import com.vibenou.core.people.NOTE_LIMIT
 import com.vibenou.core.people.Note
 import com.vibenou.core.people.NoteSender
 import com.vibenou.core.people.Person
+import com.vibenou.core.people.PhotoChoice
 import com.vibenou.core.people.PromptId
 import com.vibenou.core.people.SampleTodayRepository
 import com.vibenou.core.people.TodayModel
@@ -81,6 +82,14 @@ class TodayTest {
         model.startWriting(samplePeople.first(), null)
         model.edit("a".repeat(NOTE_LIMIT + 50))
         assertEquals(NOTE_LIMIT, model.state.value.writing?.text?.length)
+    }
+
+    @Test
+    fun myPhotoStartsHidden() {
+        val model = TodayModel(SampleTodayRepository(), LocalNoteSender())
+        assertEquals(PhotoChoice.Hidden, model.state.value.myPhoto)
+        model.setMyPhoto(PhotoChoice.Shown)
+        assertEquals(PhotoChoice.Shown, model.state.value.myPhoto)
     }
 
     @Test

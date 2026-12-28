@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="night">#2A0F2E</color>
+    <color name="page">#FFFFFF</color>
 
-    <style name="VibeNou" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/night</item>
+    <style name="VibeNou" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/page</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>

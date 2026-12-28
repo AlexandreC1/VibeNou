@@ -1,13 +1,14 @@
 package com.vibenou.app.ui
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -26,18 +26,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -47,133 +49,111 @@ import androidx.compose.ui.unit.dp
 import com.vibenou.core.auth.SignInNotice
 import com.vibenou.core.auth.SignInState
 import com.vibenou.core.text.Language
+import kotlinx.coroutines.delay
 
 @Composable
 fun SignInScreen(
     state: SignInState,
     language: Language,
-    leaving: Boolean,
     onEmail: (String) -> Unit,
     onPassword: (String) -> Unit,
     onSubmit: () -> Unit,
     onReset: () -> Unit,
     onLookAround: () -> Unit,
-    onLanguage: (Language) -> Unit,
-    startOpen: Float = 0f,
+    onLanguage: () -> Unit,
 ) {
     val copy = LocalCopy.current
-    val look = LocalLook.current
     val edges = LocalEdges.current
     val focus = LocalFocusManager.current
-    var secret by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf(false) }
-    var arrived by remember { mutableStateOf(startOpen > 0f || look.reducedMotion) }
-    LaunchedEffect(Unit) { arrived = true }
+    val typing = edges.keyboard > 0.dp
 
-    val tilt by animateFloatAsState(
-        when {
-            leaving -> 1f
-            !arrived -> 0f
-            secret && !shown -> 0f
-            else -> 0.78f
-        },
-        if (look.reducedMotion) tween(0) else tween(if (arrived && !secret) 900 else 320, easing = FastOutSlowInEasing),
-    )
-    val swing by animateFloatAsState(if (leaving) 1f else 0f, tween(if (look.reducedMotion) 0 else 620, easing = FastOutSlowInEasing))
-
-    BoxWithConstraints(Modifier.fillMaxSize().background(Paint.Night)) {
-        val full = maxHeight
-        val typing = edges.keyboard > 0.dp
-        val windowHeight by animateDpAsState(
-            when {
-                leaving -> full
-                typing -> edges.top + 96.dp
-                full < 740.dp -> full * 0.3f
-                else -> full * 0.42f
-            },
-            spring(dampingRatio = 0.92f, stiffness = 320f),
-        )
-        Column(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxWidth().height(windowHeight)) {
-                ShutteredWindow(
-                    painter = look.hillside(),
-                    color = Paint.Coral,
-                    trim = Paint.NightDeep,
-                    swing = { swing },
-                    tilt = { tilt },
-                    shape = androidx.compose.ui.graphics.RectangleShape,
-                    frame = 0.dp,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(12.dp).background(Paint.Mango))
-            }
-            Column(
-                Modifier.fillMaxWidth().weight(1f)
-                    .graphicsLayer { alpha = if (leaving) 0f else 1f }
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = 24.dp, end = 24.dp, bottom = maxOf(edges.bottom, edges.keyboard) + 8.dp),
+    BoxWithConstraints(Modifier.fillMaxSize().background(Tone.Page)) {
+        val roomy = maxHeight >= 740.dp && !largeText()
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(bottom = maxOf(edges.bottom, edges.keyboard) + 16.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = edges.top + 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Spacer(Modifier.height(if (typing) 18.dp else 22.dp))
-                if (!typing) {
-                    Lockup(Modifier.width(158.dp))
-                    Spacer(Modifier.height(14.dp))
-                    Words(copy.promise, Type.display(38, 40), Paint.Shell, Modifier.semantics { heading() })
-                    Spacer(Modifier.height(20.dp))
+                Lockup(Tone.Ink, Modifier.width(138.dp))
+                Row(
+                    Modifier.press(onClick = onLanguage).heightIn(min = 48.dp).padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Words(language.ownName, Type.control(16))
+                    Icon(Glyph.Down)
                 }
+            }
+            if (!typing) {
+                if (roomy) {
+                    Image(
+                        LocalLook.current.street(), null,
+                        Modifier.padding(top = 10.dp).fillMaxWidth().height(this@BoxWithConstraints.maxHeight * 0.22f),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+                Meet(Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp))
+            }
+            Column(Modifier.padding(horizontal = 20.dp)) {
+                Spacer(Modifier.height(if (typing) 12.dp else 20.dp))
+                val wrong = state.notice == SignInNotice.WrongCredentials
                 Field(
-                    state.email, copy.email, onEmail, Paint.Shell, Paint.NightSoft, Paint.Mango,
+                    state.email, copy.email, onEmail,
+                    wrong = wrong || state.notice == SignInNotice.NeedEmail,
                     keyboard = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next, autoCorrect = false),
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(14.dp))
                 Field(
-                    state.password, copy.password, onPassword, Paint.Shell, Paint.NightSoft, Paint.Mango,
+                    state.password, copy.password, onPassword,
+                    wrong = wrong || state.notice == SignInNotice.NeedPassword,
                     keyboard = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go, autoCorrect = false),
                     actions = KeyboardActions(onGo = { focus.clearFocus(); onSubmit() }),
                     transform = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
-                    onFocus = { secret = it },
                     trailing = {
-                        QuietAction(if (shown) copy.hide else copy.show, Paint.Mango, Modifier.padding(horizontal = 8.dp)) { shown = !shown }
+                        LinkAction(if (shown) copy.hide else copy.show, Modifier.padding(start = 10.dp)) { shown = !shown }
                     },
                 )
-                Notice(state.notice)
-                Spacer(Modifier.height(14.dp))
-                SolidAction(
-                    if (state.busy) copy.entering else copy.enter,
-                    Paint.Mango, Paint.Night, Modifier.fillMaxWidth(), enabled = !state.busy,
-                ) { focus.clearFocus(); onSubmit() }
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    QuietAction(copy.lookAround, Paint.Shell, onClick = onLookAround)
-                    QuietAction(copy.forgot, Paint.Shell.copy(alpha = 0.78f), enabled = !state.busy, onClick = onReset)
+                state.notice?.let { notice ->
+                    val live = Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }
+                    if (notice == SignInNotice.ResetSent) Words(copy.notice(notice), Type.body(16, strong = true), modifier = live)
+                    else Trouble(copy.notice(notice), live)
                 }
-                Languages(language, Paint.Shell, onLanguage)
+                LinkAction(copy.forgot, enabled = !state.busy, onClick = onReset)
+                Spacer(Modifier.height(4.dp))
+                MainAction(if (state.busy) copy.entering else copy.enter, Modifier.fillMaxWidth(), enabled = !state.busy) {
+                    focus.clearFocus()
+                    onSubmit()
+                }
+                Spacer(Modifier.height(12.dp))
+                SecondAction(copy.lookAround, Modifier.fillMaxWidth(), onClick = onLookAround)
             }
         }
     }
 }
 
+@OptIn(ExperimentalAnimationApi::class)
 @Composable
-private fun Notice(notice: SignInNotice?) {
-    val good = notice == SignInNotice.ResetSent
-    if (notice != null) {
-        Words(
-            LocalCopy.current.notice(notice),
-            Type.body(16, strong = true),
-            if (good) Color(0xFFCBE48F) else Color(0xFFFF9C82),
-            Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        )
-    }
-}
-
-@Composable
-fun Languages(current: Language, ink: Color, onPick: (Language) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
-        Language.entries.forEach { language ->
-            val on = language == current
-            QuietAction(
-                language.ownName,
-                ink.copy(alpha = if (on) 1f else 0.62f),
-                Modifier.semantics { selected = on },
-            ) { onPick(language) }
+private fun Meet(modifier: Modifier) {
+    val copy = LocalCopy.current
+    val still = LocalLook.current.reducedMotion
+    val last = copy.places.lastIndex
+    var at by rememberSaveable { mutableIntStateOf(if (still) last else 0) }
+    LaunchedEffect(Unit) {
+        while (at < last) {
+            delay(1000)
+            at++
         }
+    }
+    val whole = "${copy.meet} ${copy.places.last()} ${copy.discreet}"
+    Column(modifier.fillMaxWidth().clearAndSetSemantics { heading(); contentDescription = whole }) {
+        Words(copy.meet, Type.title(30))
+        AnimatedContent(at, transitionSpec = { fadeIn(tween(220, 120)) togetherWith fadeOut(tween(120)) }, label = "place") {
+            Words(copy.places[it], Type.title(30))
+        }
+        Words(copy.discreet, Type.body(18), Tone.Quiet, Modifier.padding(top = 6.dp))
     }
 }

@@ -2,7 +2,7 @@ package com.vibenou.core.text
 
 import com.vibenou.core.auth.SignInNotice
 import com.vibenou.core.people.PromptId
-import com.vibenou.core.people.ShutterLevel
+import com.vibenou.core.people.PhotoChoice
 
 enum class Language(val code: String, val ownName: String) {
     Kreyol("ht", "Kreyòl"),
@@ -15,7 +15,9 @@ enum class Language(val code: String, val ownName: String) {
 }
 
 interface Copy {
-    val promise: String
+    val meet: String
+    val places: List<String>
+    val discreet: String
     val email: String
     val password: String
     val show: String
@@ -25,7 +27,6 @@ interface Copy {
     val lookAround: String
     val forgot: String
     val sample: String
-    val from: String
     val bothLike: String
     val pass: String
     val write: String
@@ -36,11 +37,22 @@ interface Copy {
     val sentSample: String
     val sendFailed: String
     val written: String
+    val passed: String
     val close: String
     val dayDone: String
     val dayDoneNote: String
-    val startAgain: String
-    val myShutters: String
+    val today: String
+    val messages: String
+    val myProfile: String
+    val noMessages: String
+    val noMessagesNote: String
+    val photoHidden: String
+    val showsLater: String
+    val hideMineToo: String
+    val whoSeesMe: String
+    val account: String
+    val noAccount: String
+    val back: String
     val language: String
     val signOut: String
     val signIn: String
@@ -49,9 +61,13 @@ interface Copy {
     fun position(index: Int, total: Int): String
     fun prompt(id: PromptId): String
     fun notice(notice: SignInNotice): String
-    fun shutterName(level: ShutterLevel): String
-    fun shutterMeaning(level: ShutterLevel): String
-    fun shutterOf(name: String, level: ShutterLevel): String
+    fun age(name: String, age: Int): String
+    fun place(from: String, livesIn: String): String
+    fun writeTo(name: String): String
+    fun hides(name: String): String
+    fun photoOf(name: String): String
+    fun choice(choice: PhotoChoice): String
+    fun choiceMeaning(choice: PhotoChoice): String
 }
 
 fun copyFor(language: Language): Copy = when (language) {
@@ -61,7 +77,22 @@ fun copyFor(language: Language): Copy = when (language) {
 }
 
 private object KreyolCopy : Copy {
-    override val promise = "Se ou ki deside kiyès ki wè w."
+    override val meet = "Rankontre moun"
+    override val places = listOf("Jakmèl.", "Okap.", "Miyami.", "Monreyal.", "lakay.")
+    override val discreet = "San tout moun pa konnen."
+    override val passed = "Ou te pase"
+    override val today = "Jodi a"
+    override val messages = "Mesaj"
+    override val myProfile = "Pwofil mwen"
+    override val noMessages = "Ou poko ekri pèsonn."
+    override val noMessagesNote = "Lè ou ekri yon moun, w ap jwenn mesaj la isit la."
+    override val photoHidden = "Foto kache"
+    override val showsLater = "Li ka montre w li lè nou fin pale."
+    override val hideMineToo = "Ou ka kache pa w tou"
+    override val whoSeesMe = "Kiyès ki wè foto m"
+    override val account = "Kont"
+    override val noAccount = "Ou pa konekte."
+    override val back = "Retounen"
     override val email = "Imèl"
     override val password = "Modpas"
     override val show = "Montre"
@@ -69,13 +100,12 @@ private object KreyolCopy : Copy {
     override val enter = "Antre"
     override val entering = "N ap louvri…"
     override val lookAround = "Gade san kont"
-    override val forgot = "Bliye modpas"
+    override val forgot = "Ou bliye modpas ou?"
     override val sample = "Pwofil egzanp"
-    override val from = "moun"
     override val bothLike = "Nou tou de renmen"
     override val pass = "Pase"
     override val write = "Ekri"
-    override val answer = "Reponn"
+    override val answer = "Reponn sa a"
     override val answerHint = "Di yon bagay ki pou li sèlman"
     override val send = "Voye"
     override val sent = "Li pati."
@@ -85,14 +115,12 @@ private object KreyolCopy : Copy {
     override val close = "Fèmen"
     override val dayDone = "Se tout pou jodi a."
     override val dayDoneNote = "Yon ti kantite moun chak jou, pou w ka pran tan w ak chak."
-    override val startAgain = "Gade yo ankò"
-    override val myShutters = "Pèsyèn mwen"
     override val language = "Lang"
     override val signOut = "Dekonekte"
     override val signIn = "Konekte"
     override val loadFailed = "Nou pa rive jwenn moun jodi a."
     override val tryAgain = "Eseye ankò"
-    override fun position(index: Int, total: Int) = "$index sou $total"
+    override fun position(index: Int, total: Int) = "$index sou $total jodi a"
     override fun prompt(id: PromptId) = when (id) {
         PromptId.MakesMeLaugh -> "Sa ki toujou fè m ri"
         PromptId.MySunday -> "Dimanch mwen"
@@ -114,25 +142,38 @@ private object KreyolCopy : Copy {
         SignInNotice.Unknown -> "Sa pa mache. Eseye ankò."
         SignInNotice.ResetSent -> "Si kont lan egziste, w ap jwenn yon imèl."
     }
-    override fun shutterName(level: ShutterLevel) = when (level) {
-        ShutterLevel.Closed -> "Fèmen"
-        ShutterLevel.Half -> "Mwatye"
-        ShutterLevel.Open -> "Louvri"
+    override fun age(name: String, age: Int) = "$name, $age an"
+    override fun place(from: String, livesIn: String) = if (from == livesIn) "Moun $from" else "Moun $from, rete $livesIn"
+    override fun writeTo(name: String) = if (name.length > 9) "Ekri l" else "Ekri $name"
+    override fun hides(name: String) = "$name kache foto l"
+    override fun photoOf(name: String) = "Foto $name"
+    override fun choice(choice: PhotoChoice) = when (choice) {
+        PhotoChoice.Hidden -> "Sèlman moun mwen chwazi"
+        PhotoChoice.Shown -> "Tout moun mwen parèt devan yo"
     }
-    override fun shutterMeaning(level: ShutterLevel) = when (level) {
-        ShutterLevel.Closed -> "Moun li pawòl ou. Pèsonn pa wè foto w toutotan ou pa reponn yo."
-        ShutterLevel.Half -> "Moun wè koulè ak limyè, men yo pa ka rekonèt ou."
-        ShutterLevel.Open -> "Tout moun VibeNou chwazi pou ou ka wè foto w."
-    }
-    override fun shutterOf(name: String, level: ShutterLevel) = when (level) {
-        ShutterLevel.Closed -> "$name kite pèsyèn li fèmen"
-        ShutterLevel.Half -> "$name louvri pèsyèn li mwatye"
-        ShutterLevel.Open -> "$name louvri pèsyèn li"
+    override fun choiceMeaning(choice: PhotoChoice) = when (choice) {
+        PhotoChoice.Hidden -> "Moun li pawòl ou anvan. Ou montre foto w lè ou vle, yon moun alafwa."
+        PhotoChoice.Shown -> "Moun VibeNou chwazi pou ou yo wè foto w touswit."
     }
 }
 
 private object FrenchCopy : Copy {
-    override val promise = "C’est vous qui décidez qui vous voit."
+    override val meet = "Rencontrez des gens"
+    override val places = listOf("de Jacmel.", "du Cap.", "de Miami.", "de Montréal.", "de chez nous.")
+    override val discreet = "Sans que tout le monde le sache."
+    override val passed = "Vous avez passé"
+    override val today = "Aujourd’hui"
+    override val messages = "Messages"
+    override val myProfile = "Mon profil"
+    override val noMessages = "Vous n’avez encore écrit à personne."
+    override val noMessagesNote = "Quand vous écrivez à quelqu’un, le message apparaît ici."
+    override val photoHidden = "Photo masquée"
+    override val showsLater = "Vous pourrez la voir une fois que vous aurez parlé."
+    override val hideMineToo = "Vous pouvez aussi masquer la vôtre"
+    override val whoSeesMe = "Qui voit ma photo"
+    override val account = "Compte"
+    override val noAccount = "Vous n’êtes pas connecté."
+    override val back = "Retour"
     override val email = "E-mail"
     override val password = "Mot de passe"
     override val show = "Afficher"
@@ -140,13 +181,12 @@ private object FrenchCopy : Copy {
     override val enter = "Entrer"
     override val entering = "On ouvre…"
     override val lookAround = "Regarder sans compte"
-    override val forgot = "Mot de passe oublié"
+    override val forgot = "Mot de passe oublié ?"
     override val sample = "Profil d’exemple"
-    override val from = "de"
     override val bothLike = "Vous aimez tous les deux"
     override val pass = "Passer"
     override val write = "Écrire à"
-    override val answer = "Répondre"
+    override val answer = "Répondre à ça"
     override val answerHint = "Dites quelque chose rien que pour cette personne"
     override val send = "Envoyer"
     override val sent = "C’est parti."
@@ -156,14 +196,12 @@ private object FrenchCopy : Copy {
     override val close = "Fermer"
     override val dayDone = "C’est tout pour aujourd’hui."
     override val dayDoneNote = "Peu de personnes chaque jour, pour prendre le temps avec chacune."
-    override val startAgain = "Les revoir"
-    override val myShutters = "Mes persiennes"
     override val language = "Langue"
     override val signOut = "Se déconnecter"
     override val signIn = "Se connecter"
     override val loadFailed = "Impossible de trouver des personnes aujourd’hui."
     override val tryAgain = "Réessayer"
-    override fun position(index: Int, total: Int) = "$index sur $total"
+    override fun position(index: Int, total: Int) = "$index sur $total aujourd’hui"
     override fun prompt(id: PromptId) = when (id) {
         PromptId.MakesMeLaugh -> "Ce qui me fait toujours rire"
         PromptId.MySunday -> "Mon dimanche"
@@ -185,39 +223,51 @@ private object FrenchCopy : Copy {
         SignInNotice.Unknown -> "Ça n’a pas marché. Réessayez."
         SignInNotice.ResetSent -> "Si le compte existe, vous recevrez un e-mail."
     }
-    override fun shutterName(level: ShutterLevel) = when (level) {
-        ShutterLevel.Closed -> "Fermées"
-        ShutterLevel.Half -> "À demi"
-        ShutterLevel.Open -> "Ouvertes"
+    override fun age(name: String, age: Int) = "$name, $age ans"
+    override fun place(from: String, livesIn: String) = if (from == livesIn) "Vient de $from" else "Vient de $from, vit à $livesIn"
+    override fun writeTo(name: String) = if (name.length > 7) "Écrire" else "Écrire à $name"
+    override fun hides(name: String) = "$name masque sa photo"
+    override fun photoOf(name: String) = "Photo de $name"
+    override fun choice(choice: PhotoChoice) = when (choice) {
+        PhotoChoice.Hidden -> "Seulement les personnes que je choisis"
+        PhotoChoice.Shown -> "Toutes les personnes à qui on me présente"
     }
-    override fun shutterMeaning(level: ShutterLevel) = when (level) {
-        ShutterLevel.Closed -> "On lit vos mots. Personne ne voit votre photo tant que vous ne répondez pas."
-        ShutterLevel.Half -> "On voit des couleurs et de la lumière, sans pouvoir vous reconnaître."
-        ShutterLevel.Open -> "Les personnes que VibeNou vous propose voient votre photo."
-    }
-    override fun shutterOf(name: String, level: ShutterLevel) = when (level) {
-        ShutterLevel.Closed -> "$name garde ses persiennes fermées"
-        ShutterLevel.Half -> "$name a entrouvert ses persiennes"
-        ShutterLevel.Open -> "$name a ouvert ses persiennes"
+    override fun choiceMeaning(choice: PhotoChoice) = when (choice) {
+        PhotoChoice.Hidden -> "On lit d’abord vos mots. Vous montrez votre photo quand vous voulez, une personne à la fois."
+        PhotoChoice.Shown -> "Les personnes choisies par VibeNou voient votre photo tout de suite."
     }
 }
 
 private object EnglishCopy : Copy {
-    override val promise = "You decide who gets to see you."
+    override val meet = "Meet people from"
+    override val places = listOf("Jacmel.", "Cap-Haïtien.", "Miami.", "Montréal.", "back home.")
+    override val discreet = "Without everyone knowing."
+    override val passed = "You passed"
+    override val today = "Today"
+    override val messages = "Messages"
+    override val myProfile = "My profile"
+    override val noMessages = "You haven’t written to anyone yet."
+    override val noMessagesNote = "When you write to someone, the message shows up here."
+    override val photoHidden = "Photo hidden"
+    override val showsLater = "They can show it to you once you’ve talked."
+    override val hideMineToo = "You can hide yours too"
+    override val whoSeesMe = "Who sees my photo"
+    override val account = "Account"
+    override val noAccount = "You’re not signed in."
+    override val back = "Back"
     override val email = "Email"
     override val password = "Password"
     override val show = "Show"
     override val hide = "Hide"
-    override val enter = "Come in"
+    override val enter = "Sign in"
     override val entering = "Opening…"
     override val lookAround = "Look without an account"
-    override val forgot = "Forgot password"
+    override val forgot = "Forgot your password?"
     override val sample = "Sample profile"
-    override val from = "from"
     override val bothLike = "You both like"
     override val pass = "Pass"
     override val write = "Write to"
-    override val answer = "Answer"
+    override val answer = "Reply to this"
     override val answerHint = "Say something meant only for them"
     override val send = "Send"
     override val sent = "It’s on its way."
@@ -227,14 +277,12 @@ private object EnglishCopy : Copy {
     override val close = "Close"
     override val dayDone = "That’s everyone for today."
     override val dayDoneNote = "A few people each day, so you can take your time with each one."
-    override val startAgain = "See them again"
-    override val myShutters = "My shutters"
     override val language = "Language"
     override val signOut = "Sign out"
     override val signIn = "Sign in"
     override val loadFailed = "We couldn’t find anyone today."
     override val tryAgain = "Try again"
-    override fun position(index: Int, total: Int) = "$index of $total"
+    override fun position(index: Int, total: Int) = "$index of $total today"
     override fun prompt(id: PromptId) = when (id) {
         PromptId.MakesMeLaugh -> "What always makes me laugh"
         PromptId.MySunday -> "My Sunday"
@@ -256,19 +304,17 @@ private object EnglishCopy : Copy {
         SignInNotice.Unknown -> "That didn’t work. Try again."
         SignInNotice.ResetSent -> "If the account exists, an email is on its way."
     }
-    override fun shutterName(level: ShutterLevel) = when (level) {
-        ShutterLevel.Closed -> "Closed"
-        ShutterLevel.Half -> "Halfway"
-        ShutterLevel.Open -> "Open"
+    override fun age(name: String, age: Int) = "$name, $age"
+    override fun place(from: String, livesIn: String) = if (from == livesIn) "From $from" else "From $from, lives in $livesIn"
+    override fun writeTo(name: String) = if (name.length > 9) "Write" else "Write to $name"
+    override fun hides(name: String) = "$name’s photo is hidden"
+    override fun photoOf(name: String) = "Photo of $name"
+    override fun choice(choice: PhotoChoice) = when (choice) {
+        PhotoChoice.Hidden -> "Only people I choose"
+        PhotoChoice.Shown -> "Everyone I’m introduced to"
     }
-    override fun shutterMeaning(level: ShutterLevel) = when (level) {
-        ShutterLevel.Closed -> "People read your words. Nobody sees your photo until you answer them."
-        ShutterLevel.Half -> "People see colour and light, but can’t recognise you."
-        ShutterLevel.Open -> "The people VibeNou picks for you can see your photo."
-    }
-    override fun shutterOf(name: String, level: ShutterLevel) = when (level) {
-        ShutterLevel.Closed -> "$name keeps the shutters closed"
-        ShutterLevel.Half -> "$name has the shutters half open"
-        ShutterLevel.Open -> "$name has the shutters open"
+    override fun choiceMeaning(choice: PhotoChoice) = when (choice) {
+        PhotoChoice.Hidden -> "People read your words first. You show your photo when you want, one person at a time."
+        PhotoChoice.Shown -> "The people VibeNou picks for you see your photo right away."
     }
 }

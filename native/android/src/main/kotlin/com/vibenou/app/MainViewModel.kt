@@ -4,7 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.vibenou.core.auth.SignInModel
-import com.vibenou.core.people.ShutterLevel
+import com.vibenou.core.people.PhotoChoice
 import com.vibenou.core.people.TodayModel
 import com.vibenou.core.text.Language
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,7 +24,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val inside: StateFlow<Boolean> = mutableInside.asStateFlow()
 
     init {
-        today.setMyShutters(app.settings.shutters)
+        today.setMyPhoto(app.settings.photo)
         load()
     }
 
@@ -37,9 +37,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         mutableLanguage.value = language
     }
 
-    fun setShutters(level: ShutterLevel) {
-        app.settings.shutters = level
-        today.setMyShutters(level)
+    fun setPhoto(choice: PhotoChoice) {
+        app.settings.photo = choice
+        today.setMyPhoto(choice)
     }
 
     fun submit() {

@@ -1,10 +1,8 @@
 package com.vibenou.core.people
 
-enum class ShutterLevel { Closed, Half, Open }
+enum class PhotoChoice { Hidden, Shown }
 
-enum class House { Mango, Lime, Sky, Rose, Coral }
-
-enum class PhotoRef { Braids, Moto, Jacket, PortSalut, Bass, Bow }
+enum class PhotoRef { Window, Braids, Jacket, Moto, PortSalut }
 
 enum class PromptId {
     MakesMeLaugh,
@@ -29,9 +27,7 @@ data class Person(
     val age: Int,
     val livesIn: String,
     val from: String,
-    val house: House,
-    val shutters: ShutterLevel,
-    val photo: PhotoRef,
+    val photo: PhotoRef?,
     val moments: List<Moment>,
     val interests: Set<String>,
     val isSample: Boolean,

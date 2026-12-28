@@ -22,10 +22,12 @@ data class TodayState(
     val failed: Boolean = false,
     val people: List<Person> = emptyList(),
     val myInterests: Set<String> = emptySet(),
-    val myShutters: ShutterLevel = ShutterLevel.Half,
-    val writtenTo: Set<String> = emptySet(),
+    val myPhoto: PhotoChoice = PhotoChoice.Hidden,
+    val notes: List<Note> = emptyList(),
     val writing: Writing? = null,
-)
+) {
+    val writtenTo: Set<String> get() = notes.mapTo(mutableSetOf()) { it.personId }
+}
 
 class TodayModel(private val repository: TodayRepository, private val sender: NoteSender) {
     private val mutable = MutableStateFlow(TodayState())
@@ -40,7 +42,7 @@ class TodayModel(private val repository: TodayRepository, private val sender: No
             .onFailure { mutable.update { it.copy(loading = false, failed = true) } }
     }
 
-    fun setMyShutters(level: ShutterLevel) = mutable.update { it.copy(myShutters = level) }
+    fun setMyPhoto(choice: PhotoChoice) = mutable.update { it.copy(myPhoto = choice) }
 
     fun startWriting(person: Person, prompt: PromptId?) =
         mutable.update { it.copy(writing = Writing(person, prompt)) }
@@ -54,13 +56,12 @@ class TodayModel(private val repository: TodayRepository, private val sender: No
 
     suspend fun send(): Boolean {
         val writing = mutable.value.writing?.takeIf { it.canSend } ?: return false
-        val sent = runCatching {
-            sender.send(Note(writing.person.id, writing.prompt, writing.text.trim()))
-        }.isSuccess
+        val note = Note(writing.person.id, writing.prompt, writing.text.trim())
+        val sent = runCatching { sender.send(note) }.isSuccess
         mutable.update {
             it.copy(
                 writing = writing.copy(sent = sent, failed = !sent),
-                writtenTo = if (sent) it.writtenTo + writing.person.id else it.writtenTo,
+                notes = if (sent) it.notes + note else it.notes,
             )
         }
         return sent

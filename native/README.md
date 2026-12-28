@@ -20,11 +20,10 @@ Sign-in uses the existing Firebase project. The people shown are samples from `S
 All from Unsplash under the Unsplash License.
 
 - Hillside: Heather Suggitt, unsplash.com/photos/P8ZZ0aofrXI
+- Window and headwrap: Chayene Rafaela, unsplash.com/photos/_U_Padn-Z0A
 - Braids and cap: Gylain Omer, unsplash.com/photos/-oy4ga6mneo
+- Light jacket: Jonathan Majam, unsplash.com/photos/bYz9DjNZbwQ
 - Moto in Saint-Marc: Claudia Altamimi, unsplash.com/photos/Nx08zG4L0H8
 - Port-Salut: Claudia Altamimi, unsplash.com/photos/y0u6nf6BA1s
-- Light jacket: Jonathan Majam, unsplash.com/photos/bYz9DjNZbwQ
-- Bass: David Kimmel Ossa, unsplash.com/photos/1Z3WgkIpUVA
-- Bow: Malama Mushitu, unsplash.com/photos/tL7YcFZTe_M
 
-Fonts: DM Serif Display and Atkinson Hyperlegible Next, SIL Open Font License 1.1.
+Font: Albert Sans, SIL Open Font License 1.1.
