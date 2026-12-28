@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/../.."
+name=vibenou-backup-test
+trap 'docker rm -f $name >/dev/null 2>&1; docker volume rm $name >/dev/null 2>&1' EXIT
+docker volume create $name >/dev/null
+docker run -d --name $name --network host -e POSTGRES_PASSWORD=owner -e POSTGRES_DB=vibenou -v $name:/spool \
+  -v "$PWD/deploy/replication.sh:/docker-entrypoint-initdb.d/replication.sh:ro" --entrypoint sh postgres:17-alpine \
+  -c 'chown postgres /spool && exec docker-entrypoint.sh postgres -p 5545 -c archive_mode=on -c "archive_command=test ! -f /spool/%f && cp %p /spool/%f.part && mv /spool/%f.part /spool/%f"' >/dev/null
+for n in $(seq 40); do docker exec $name pg_isready -q -h 127.0.0.1 -p 5545 && break; sleep 1; done
+docker run --rm --network host -v $name:/spool -v "$PWD/test:/app/test:ro" \
+  -e OWNER_URL=postgres://postgres:owner@127.0.0.1:5545/vibenou -e GARAGE_ADMIN -e GARAGE_TOKEN \
+  -e BACKUP_URL=http://127.0.0.1:3900 -e BACKUP_NAME=vibenou-backups -e BACKUP_REGION=garage \
+  -e BACKUP_ACCESS="$BUCKET_KEY" -e BACKUP_ACCESS_SECRET="$BUCKET_SECRET" -e BACKUP_KEY=only-for-this-test \
+  vibenou-guard node --test --test-force-exit test/backup/*.test.js

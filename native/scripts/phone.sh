@@ -7,7 +7,10 @@ booted() { [ "$(timeout 5 adb shell getprop sys.boot_completed 2> /dev/null | tr
 
 start() {
   adb kill-server > /dev/null 2>&1
-  nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+  gpu="${1:-swangle_indirect}"
+  echo "graphics: $gpu"
+  (emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu "$gpu" -memory 4096; echo "the emulator ended with code $?") > emulator.log 2>&1 &
+  disown
   for i in $(seq 1 60); do
     booted && break
     if ! alive && [ "$i" -gt 3 ]; then break; fi
@@ -19,7 +22,7 @@ start() {
 }
 
 case "$1" in
-  start) start ;;
+  start) start "$2" ;;
   alive) alive && booted ;;
   why)
     alive && echo "the phone is still running" || echo "the phone has shut down"

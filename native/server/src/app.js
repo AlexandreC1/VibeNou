@@ -8,13 +8,13 @@ import { hashed } from './words.js'
 
 const OPEN = new Set(['/v1/auth/join', '/v1/auth/sign-in', '/v1/auth/forgot', '/v1/auth/reset', '/health', '/ready'])
 
-export function build({ db, key, bucket, database, proxies = 1, logger = false }) {
+export function build({ db, key, bucket, database, logger = false }) {
   const app = Fastify({
     logger: logger && {
       level: 'info',
       serializers: { req: (request) => ({ method: request.method, route: request.routeOptions?.url }), res: (reply) => ({ status: reply.statusCode }) },
     },
-    trustProxy: proxies, bodyLimit: 32 * 1024, requestTimeout: 30_000, keepAliveTimeout: 65_000,
+    trustProxy: ['loopback', 'uniquelocal'], bodyLimit: 32 * 1024, requestTimeout: 30_000, keepAliveTimeout: 65_000,
   })
   app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (request, body, done) => done(null, body))
   app.addContentTypeParser('application/json', { parseAs: 'string' }, (request, body, done) => {

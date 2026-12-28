@@ -20,12 +20,18 @@ services:
     environment:
       POSTGRES_DB: vibenou
       POSTGRES_PASSWORD: ${OWNER_PASSWORD:?}
+    entrypoint: ["sh", "-c", "chown postgres /spool && exec docker-entrypoint.sh \"$$@\"", "sh"]
     command: >-
       postgres -c shared_buffers=${DB_MEMORY:-512MB} -c effective_cache_size=${DB_CACHE:-1500MB} -c work_mem=8MB
       -c max_connections=100 -c random_page_cost=1.1 -c wal_compression=on -c max_wal_size=2GB
       -c checkpoint_completion_target=0.9 -c log_min_duration_statement=500 -c log_parameter_max_length=0
       -c idle_in_transaction_session_timeout=30s -c autovacuum_vacuum_scale_factor=0.05
-    volumes: ["db:/var/lib/postgresql/data"]
+      -c archive_mode=${ARCHIVE:-off} -c archive_timeout=300
+      -c archive_command='test ! -f /spool/%f && cp %p /spool/%f.part && mv /spool/%f.part /spool/%f'
+    volumes:
+      - db:/var/lib/postgresql/data
+      - spool:/spool
+      - ./deploy/replication.sh:/docker-entrypoint-initdb.d/replication.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d vibenou -h 127.0.0.1"]
       interval: 3s
@@ -96,7 +102,33 @@ services:
       MAIL_FROM: ${MAIL_FROM:-VibeNou <noreply@localhost>}
       PUSH_ACCOUNT: ${PUSH_ACCOUNT:-}
       PUSH_URL: ${PUSH_URL:-}
+      ALERT_MAIL: ${ALERT_MAIL:-}
     stop_grace_period: 20s
+    depends_on:
+      prepare: { condition: service_completed_successfully }
+
+  guard:
+    <<: *app
+    image: vibenou-guard
+    build:
+      context: .
+      dockerfile: Dockerfile.guard
+      additional_contexts: { vibenou-server: "service:api" }
+    environment:
+      OWNER_URL: postgres://postgres:${OWNER_PASSWORD:?}@db/vibenou
+      BACKUP_URL: ${BACKUP_URL:-}
+      BACKUP_NAME: ${BACKUP_NAME:-vibenou-backups}
+      BACKUP_REGION: ${BACKUP_REGION:-auto}
+      BACKUP_ACCESS: ${BACKUP_ACCESS:-}
+      BACKUP_ACCESS_SECRET: ${BACKUP_ACCESS_SECRET:-}
+      BACKUP_KEY: ${BACKUP_KEY:-}
+      BACKUP_DAYS: ${BACKUP_DAYS:-14}
+      DISK_LIMIT: ${DISK_LIMIT:-80}
+      BEAT_URL: ${BEAT_URL:-}
+    volumes:
+      - spool:/spool
+      - prove:/prove
+    tmpfs: [/tmp]
     depends_on:
       prepare: { condition: service_completed_successfully }
 
@@ -116,5 +148,7 @@ services:
 
 volumes:
   db:
+  spool:
+  prove:
   photos:
   door:

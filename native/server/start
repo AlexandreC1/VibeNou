@@ -24,6 +24,15 @@ API_COPIES=1
 MAIL_URL=
 MAIL_FROM=VibeNou <noreply@localhost>
 PUSH_ACCOUNT=
+ALERT_MAIL=
+ARCHIVE=off
+BACKUP_URL=
+BACKUP_NAME=vibenou-backups
+BACKUP_REGION=auto
+BACKUP_ACCESS=
+BACKUP_ACCESS_SECRET=
+BACKUP_KEY=$(new 32)
+BACKUP_DAYS=14
 END
 fi
 docker compose up -d --build --wait "$@"

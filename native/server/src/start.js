@@ -1,7 +1,7 @@
 import { build } from './app.js'
 import { bucket } from './bucket.js'
 import { connect } from './db.js'
-import { mailer } from './mail.js'
+import { mailer, warner } from './mail.js'
 import { push } from './push.js'
 import { settings } from './settings.js'
 import { worker } from './worker.js'
@@ -13,13 +13,13 @@ let stop
 
 if (process.argv[2] === 'worker') {
   const db = connect(kept.desk, 3)
-  const hands = worker({ db, bucket: photos, mail: mailer(kept.mail, kept.key), push: push(kept.push), note: (data) => say(50, { msg: 'job', ...data }) })
+  const hands = worker({ db, bucket: photos, mail: mailer(kept.mail, kept.key), warn: warner(kept.mail), push: push(kept.push), note: (data) => say(50, { msg: 'job', ...data }) })
   hands.start()
   say(30, { msg: 'worker ready' })
   stop = async () => { await hands.stop(); await db.close() }
 } else {
   const db = connect(kept.database, kept.connections)
-  const app = build({ db, key: kept.key, bucket: photos, database: kept.database, proxies: kept.proxies, logger: !kept.quiet })
+  const app = build({ db, key: kept.key, bucket: photos, database: kept.database, logger: !kept.quiet })
   await app.listen({ port: kept.port, host: kept.host })
   stop = async () => { await app.close(); await db.close() }
 }

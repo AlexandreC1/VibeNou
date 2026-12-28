@@ -18,15 +18,15 @@ export function bucket({ inside, outside, name, region, key, secret }) {
   }
   const pathOf = (object) => `/${[name, ...object.split('/')].filter(Boolean).map(safe).join('/')}`
 
-  async function send(method, object, body, type) {
+  async function send(method, object, body, type, query = {}) {
     const at = Date.now()
     const payload = sha(body ?? '')
     const headers = { host: new URL(inside).host, 'x-amz-content-sha256': payload, 'x-amz-date': stamp(at) }
     if (type) headers['content-type'] = type
-    const { scope, signed, signature } = sign(method, inside, pathOf(object), {}, headers, payload, at)
+    const { asked, scope, signed, signature } = sign(method, inside, pathOf(object), query, headers, payload, at)
     const { host, ...rest } = headers
-    return fetch(new URL(pathOf(object), inside), {
-      method, body, signal: AbortSignal.timeout(20_000),
+    return fetch(`${new URL(pathOf(object), inside)}${asked && `?${asked}`}`, {
+      method, body, signal: AbortSignal.timeout(120_000),
       headers: { ...rest, authorization: `AWS4-HMAC-SHA256 Credential=${key}/${scope}, SignedHeaders=${signed}, Signature=${signature}` },
     })
   }
@@ -41,6 +41,25 @@ export function bucket({ inside, outside, name, region, key, secret }) {
       const answer = await send('DELETE', object)
       if (!answer.ok && answer.status !== 404) throw new Error(`bucket delete ${answer.status}`)
       await answer.arrayBuffer()
+    },
+    async get(object) {
+      const answer = await send('GET', object)
+      if (!answer.ok) throw Object.assign(new Error(`bucket get ${answer.status}`), { status: answer.status })
+      return Buffer.from(await answer.arrayBuffer())
+    },
+    async list(prefix) {
+      const found = []
+      let more
+      do {
+        const answer = await send('GET', '', undefined, undefined, { 'list-type': '2', prefix, ...(more && { 'continuation-token': more }) })
+        const text = await answer.text()
+        if (!answer.ok) throw new Error(`bucket list ${answer.status}`)
+        for (const [, one] of text.matchAll(/<Contents>(.*?)<\/Contents>/gs)) {
+          found.push({ name: /<Key>(.*?)<\/Key>/.exec(one)[1], size: Number(/<Size>(\d+)<\/Size>/.exec(one)[1]) })
+        }
+        more = /<NextContinuationToken>(.*?)<\/NextContinuationToken>/.exec(text)?.[1]
+      } while (more)
+      return found
     },
     async ready() {
       const answer = await send('GET', '')

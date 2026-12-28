@@ -67,13 +67,11 @@ create table app.profiles (
 
 create table app.met (
   member_id uuid not null references app.members on delete cascade,
-  other_id uuid not null references app.members on delete cascade,
+  other_id uuid not null,
   day date not null,
   place smallint not null,
   primary key (member_id, other_id)
 );
-create index on app.met (member_id, day);
-create index on app.met (other_id);
 
 create table app.shown (
   member_id uuid not null references app.members on delete cascade,
@@ -113,5 +111,5 @@ create unlogged table app.counts (
 );
 create index on app.counts (slot);
 
-create index members_daily on app.members (gender, seeking, active_at desc)
+create index members_daily on app.members (gender, coalesce(seeking, 'any'), active_at desc)
   where confirmed_at is not null and closed_at is null and gender is not null;

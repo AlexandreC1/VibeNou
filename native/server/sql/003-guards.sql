@@ -16,19 +16,28 @@ create function app.sees(other uuid) returns boolean language sql stable securit
 $$ select app.confirmed() and app.known(other) and not app.apart(other)
       and exists (select from app.members where id = other and closed_at is null) $$;
 
-create function app.photo_of(other uuid) returns table (state text, key text) language sql stable security definer set search_path = app, pg_temp as
-$$ select case when p.photo is null then 'none'
-               when other = app.me() or not p.photo_hidden
-                 or exists (select from app.shown where member_id = other and viewer_id = app.me()) then 'open'
-               else 'hidden' end,
-          case when other = app.me() or not p.photo_hidden
-                 or exists (select from app.shown where member_id = other and viewer_id = app.me()) then p.photo end
-   from app.profiles p where p.member_id = other and (other = app.me() or app.sees(other)) $$;
+create function app.cards(ids uuid[]) returns table (
+  id uuid, name text, age int, "from" text, "livesIn" text, interests text[], moments jsonb, "photoHidden" boolean, "hasPhoto" boolean, state text, key text
+) language sql stable security definer set search_path = app, pg_temp as
+$$ with me as materialized (select app.me() as id where app.confirmed()),
+  open as (
+    select m.id, m.born from me cross join unnest(ids) as wanted (id) join app.members m on m.id = wanted.id and m.closed_at is null
+    where (exists (select from app.met k where k.member_id = me.id and k.other_id = m.id)
+        or exists (select from app.rooms r where r.a = least(me.id, m.id) and r.b = greatest(me.id, m.id)))
+      and not exists (select from app.blocks x where x.member_id = me.id and x.other_id = m.id)
+      and not exists (select from app.blocks x where x.member_id = m.id and x.other_id = me.id)
+  )
+  select p.member_id, p.name, extract(year from age((now() at time zone 'America/Port-au-Prince')::date, o.born))::int,
+    p.comes_from, p.lives_in, p.interests, p.moments, p.photo_hidden, p.photo is not null,
+    case when p.photo is null then 'none' when see.ok then 'open' else 'hidden' end, case when see.ok then p.photo end
+  from open o join app.profiles p on p.member_id = o.id
+  cross join lateral (select not p.photo_hidden or exists (select from app.shown s where s.member_id = p.member_id and s.viewer_id = (select id from me)) as ok) see $$;
 
 create function app.draw(today date, size int) returns setof uuid language plpgsql security definer set search_path = app, pg_temp as $$
 declare
   mine app.members;
   card app.profiles;
+  past uuid[];
 begin
   if not app.confirmed() then raise exception 'confirm' using errcode = 'VN409'; end if;
   perform pg_advisory_xact_lock(hashtextextended(app.me()::text, 1));
@@ -40,18 +49,19 @@ begin
   select * into card from app.profiles where member_id = app.me();
   if card.member_id is null or mine.gender is null then raise exception 'profile' using errcode = 'VN409'; end if;
 
+  past := array(select k.other_id from app.met k where k.member_id = mine.id
+    union all select x.other_id from app.blocks x where x.member_id = mine.id
+    union all select x.member_id from app.blocks x where x.other_id = mine.id);
+
   return query
   with pool as (
     select near.id from unnest(case when mine.seeking is null then array['female', 'male'] else array[mine.seeking] end) as looking (gender)
-    cross join (values (mine.gender), (null)) as back (seeking)
+    cross join (values (mine.gender), ('any')) as back (seeking)
     cross join lateral (
       select m.id from app.members m
-      where m.gender = looking.gender and m.seeking is not distinct from back.seeking
-        and m.confirmed_at is not null and m.closed_at is null and m.id <> mine.id
-        and not exists (select from app.met k where k.member_id = mine.id and k.other_id = m.id)
-        and not exists (select from app.blocks x where x.member_id = mine.id and x.other_id = m.id)
-        and not exists (select from app.blocks x where x.member_id = m.id and x.other_id = mine.id)
-        and exists (select from app.profiles p where p.member_id = m.id)
+      where m.gender = looking.gender and coalesce(m.seeking, 'any') = back.seeking
+        and m.confirmed_at is not null and m.closed_at is null and m.gender is not null and m.id <> mine.id
+        and m.id <> all (past)
       order by m.active_at desc limit 60
     ) near
   ), ranked as (
@@ -178,11 +188,13 @@ begin
 end $$;
 
 create function app.forget(older interval) returns int language plpgsql security definer set search_path = app, pg_temp as $$
-declare gone int;
+declare gone uuid[];
 begin
-  delete from app.members where id in (select id from app.members where closed_at < now() - older limit 200);
-  get diagnostics gone = row_count;
-  return gone;
+  select array_agg(id) into gone from (select id from app.members where closed_at < now() - older order by closed_at limit 500) old;
+  if gone is null then return 0; end if;
+  delete from app.met where other_id = any (gone);
+  delete from app.members where id = any (gone);
+  return cardinality(gone);
 end $$;
 
 create function app.enter(address text) returns table (id uuid, password text, confirmed boolean, lock boolean)
@@ -211,7 +223,7 @@ begin
 end $$;
 
 create function app.age_of(who uuid) returns int language sql stable security definer set search_path = app, pg_temp as
-$$ select extract(year from age((now() at time zone 'America/Port-au-Prince')::date, born))::int from app.members where id = who and (id = app.me() or app.sees(id)) $$;
+$$ select extract(year from age((now() at time zone 'America/Port-au-Prince')::date, born))::int from app.members where id = who and id = app.me() $$;
 
 create function app.count(what text, span interval, most int) returns boolean language sql security definer set search_path = app, pg_temp as
 $$ insert into app.counts as c (key, slot, n) values (what, to_timestamp(floor(extract(epoch from now()) / extract(epoch from span)) * extract(epoch from span)), 1)

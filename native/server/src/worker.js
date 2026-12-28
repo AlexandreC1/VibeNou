@@ -1,6 +1,6 @@
 const SWEEP = 10 * 60_000
 
-export function worker({ db, bucket, mail, push, note = () => {} }) {
+export function worker({ db, bucket, mail, warn, push, note = () => {} }) {
   let running = true
   let swept = 0
   let rest = Promise.resolve()
@@ -9,6 +9,10 @@ export function worker({ db, bucket, mail, push, note = () => {} }) {
     async mail(data) {
       if (!mail) throw new Error('mail is not set up')
       await mail(data)
+    },
+    async warn(data) {
+      if (warn) await warn(data)
+      else note({ msg: 'nobody to warn', ...data })
     },
     async erase({ photo }) {
       if ((await db.ask('select 1 from app.profiles where photo = $1', [photo])).length) return

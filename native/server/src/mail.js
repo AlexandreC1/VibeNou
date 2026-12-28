@@ -29,3 +29,9 @@ export function mailer({ url, from }, key) {
     return post.sendMail({ to, subject, text: `${start}\n\n${safe.open(code)}\n\n${words.rest}\n\n${end}\n\nVibeNou\n` })
   }
 }
+
+export function warner({ url, from, alert }) {
+  if (!url || !alert) return null
+  const post = createTransport(url, { from })
+  return ({ what, words }) => post.sendMail({ to: alert, subject: `VibeNou server: ${what}`, text: `${words}\n` })
+}

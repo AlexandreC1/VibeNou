@@ -361,6 +361,14 @@ test('sending too fast is slowed, per member', async () => {
   assert.equal((await say(ralph, nadege, 'c')).status, 200)
 })
 
+test('sign-in tries are counted per address, not for everyone together', async () => {
+  const tries = async (ip) => {
+    const all = await Promise.all(Array.from({ length: 62 }, (_, n) => w.ask('POST', '/auth/sign-in', { ip, body: { email: `no${n}@${ip}.com`, password: 'nope nope' } })))
+    return all.filter((one) => one.status === 429).length
+  }
+  assert.deepEqual([await tries('10.7.7.1'), await tries('10.7.7.2')], [2, 2])
+})
+
 test('a job that fails waits and is tried again', async () => {
   await w.owner.query("insert into app.jobs (kind, data) values ('nothing', '{}')")
   await w.work()

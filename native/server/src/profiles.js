@@ -91,11 +91,8 @@ export function profiles(app, { db, bucket, limit }) {
 
   async function cards(ask, ids) {
     if (ids.length === 0) return []
-    const found = await ask(`select ${CARD_FIELDS}, (select row_to_json(o) from app.photo_of(member_id) o) as picture
-      from app.profiles where member_id = any ($1)`, [ids])
-    const by = new Map(found.map(({ picture, ...one }) => [one.id, {
-      ...one, photo: { state: picture?.state ?? 'none', ...(picture?.key ? links(picture.key) : {}) },
-    }]))
+    const found = await ask('select * from app.cards($1)', [ids])
+    const by = new Map(found.map(({ state, key, ...one }) => [one.id, { ...one, photo: { state, ...(key ? links(key) : {}) } }]))
     return ids.map((id) => by.get(id)).filter(Boolean)
   }
 
