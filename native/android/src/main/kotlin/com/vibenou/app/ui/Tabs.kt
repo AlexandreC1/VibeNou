@@ -147,7 +147,7 @@ fun MeScreen(
             }
             if (me.unconfirmed) {
                 Spacer(Modifier.height(10.dp))
-                Words(copy.confirmFirstNote(me.email), Type.body(16), modifier = Modifier.padding(bottom = 12.dp))
+                Words(copy.confirmFirstNote(me.email.orEmpty()), Type.body(16), modifier = Modifier.padding(bottom = 12.dp))
                 MainAction(copy.confirmEmail, Modifier.fillMaxWidth(), onClick = onConfirm)
             }
             Spacer(Modifier.height(10.dp))
