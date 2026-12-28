@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -34,11 +35,15 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -104,7 +109,7 @@ private fun Action(
     val ink = if (filled) Color.White else Tone.Ink
     Row(
         modifier.press(enabled, onClick)
-            .semantics { contentDescription = label }
+            .then(if (label == text) Modifier else Modifier.semantics { contentDescription = label })
             .background(ground, corner)
             .then(if (filled) Modifier else Modifier.border(1.5.dp, Tone.Edge, corner))
             .heightIn(min = 54.dp)
@@ -168,13 +173,19 @@ fun Field(
     trailing: @Composable (() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
     val edge = when {
         wrong -> Tone.Alert
         focused -> Tone.Ink
         else -> Tone.Edge
     }
     Column(modifier.fillMaxWidth()) {
-        Words(label, Type.body(16, strong = true), modifier = Modifier.padding(bottom = 6.dp))
+        Words(
+            label, Type.body(16, strong = true),
+            modifier = Modifier.clearAndSetSemantics {}
+                .pointerInput(Unit) { detectTapGestures { focus.requestFocus() } }
+                .padding(bottom = 6.dp),
+        )
         BasicTextField(
             value = value,
             onValueChange = onChange,
@@ -185,6 +196,7 @@ fun Field(
             keyboardActions = actions,
             visualTransformation = transform,
             modifier = Modifier.fillMaxWidth()
+                .focusRequester(focus)
                 .onFocusChanged { focused = it.isFocused }
                 .semantics { contentDescription = label },
             decorationBox = { inner ->

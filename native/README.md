@@ -27,3 +27,11 @@ All from Unsplash under the Unsplash License.
 - Port-Salut: Claudia Altamimi, unsplash.com/photos/y0u6nf6BA1s
 
 Font: Albert Sans, SIL Open Font License 1.1.
+
+## Access rules
+
+`backend/firestore.rules` is the proposed replacement for the rules in the repository root. It is not deployed. Accounts become private to their owner, and members read a separate `profiles` record that holds no email, location or sign-in data.
+
+    cd backend && npm ci && npm test
+
+The tests need the Firestore emulator on port 8080.
