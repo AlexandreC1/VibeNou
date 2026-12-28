@@ -1,8 +1,13 @@
 package com.vibenou.core.auth
 
-data class Session(val userId: String, val email: String, val idToken: String, val refreshToken: String)
+enum class Step { Off, On, Asked }
 
-enum class AuthProblem { WrongCredentials, EmailTaken, WeakPassword, TooManyTries, Disabled, Offline, Unknown }
+data class Session(val userId: String, val email: String, val token: String, val step: Step = Step.Off)
+
+val Session.stepOn: Boolean get() = step != Step.Off
+val Session.needsCode: Boolean get() = step == Step.Asked
+
+enum class AuthProblem { WrongCredentials, EmailTaken, WeakPassword, TooManyTries, WrongCode, Offline, Unknown }
 
 sealed interface AuthResult {
     data class Success(val session: Session) : AuthResult
@@ -11,11 +16,14 @@ sealed interface AuthResult {
 
 interface AuthGateway {
     suspend fun signIn(email: String, password: String): AuthResult
-    suspend fun sendPasswordReset(email: String): AuthProblem?
     suspend fun signUp(email: String, password: String): AuthResult
+    suspend fun signOut(session: Session)
+    suspend fun forgot(email: String, language: String): AuthProblem?
+    suspend fun reset(email: String, code: String, password: String): AuthProblem?
     suspend fun sendConfirmation(session: Session, language: String): AuthProblem?
+    suspend fun confirm(session: Session, code: String): AuthProblem?
     suspend fun confirmed(session: Session): Boolean?
-    suspend fun renew(session: Session): AuthResult
+    suspend fun prove(session: Session, password: String, code: String?): ProofNotice?
 }
 
 interface SessionVault {

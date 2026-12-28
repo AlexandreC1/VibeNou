@@ -36,8 +36,7 @@ class MeModel(private val auth: AuthGateway, private val store: ProfileStore, pr
             mutable.update { it.copy(loading = false, unreachable = true) }
             return
         }
-        val confirmed = vault.read()?.let { auth.confirmed(it) }
-        if (confirmed == true) (auth.renew(session) as? AuthResult.Success)?.let { vault.write(it.session) }
+        val confirmed = auth.confirmed(session)
         mutable.update { it.copy(loading = false, profile = kept.value, unconfirmed = confirmed == false) }
         val photo = if (kept.value == null) null else (store.photo(session.userId) as? Kept.Yes)?.value
         mutable.update { it.copy(photo = photo) }

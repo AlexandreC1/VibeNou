@@ -1,9 +1,15 @@
 package com.vibenou.core.text
 
 import com.vibenou.core.auth.ProofNotice
+import com.vibenou.core.auth.ResetNotice
 import com.vibenou.core.chat.AlertChoice
 
 interface GuardCopy {
+    val resetTitle: String
+    val newPassword: String
+    val changePassword: String
+    fun resetNote(email: String): String
+    fun reset(notice: ResetNotice): String
     val security: String
     val twoSteps: String
     val on: String
@@ -55,6 +61,19 @@ interface GuardCopy {
 }
 
 internal object KreyolGuard : GuardCopy {
+    override val resetTitle = "Chwazi yon nouvo modpas"
+    override val newPassword = "Nouvo modpas"
+    override val changePassword = "Chanje modpas la"
+    override fun resetNote(email: String) = "Si gen yon kont ak $email, nou voye yon kòd ladan l. Tape kòd la, epi chwazi yon nouvo modpas."
+    override fun reset(notice: ResetNotice) = when (notice) {
+        ResetNotice.NeedCode -> "Mete 6 chif ki nan imèl la."
+        ResetNotice.WrongCode -> "Kòd la pa bon, oswa li fini. Tcheke l, oswa mande yon lòt."
+        ResetNotice.NeedPassword -> "Modpas la dwe gen omwen 8 lèt oswa chif."
+        ResetNotice.SentAgain -> "Nou voye yon lòt kòd. Gade nan spam tou."
+        ResetNotice.TooManyTries -> "Twòp esè. Tann yon ti moman, epi eseye ankò."
+        ResetNotice.Offline -> "Pa gen koneksyon. Anyen pa chanje."
+        ResetNotice.Unknown -> "Sa pa mache. Eseye ankò."
+    }
     override val security = "Sekirite"
     override val twoSteps = "Koneksyon an de etap"
     override val on = "Li limen"
@@ -91,6 +110,7 @@ internal object KreyolGuard : GuardCopy {
     )
     override val deleteStays = "Sa k ap rete"
     override val deleteStaysList = listOf(
+        "Mesaj ou yo disparèt touswit pou tout moun. Nou kenbe yon kopi fèmen pandan 30 jou, pou si yon moun siyale w, epi nou efase l nèt.",
         "Rapò ou te fè sou yon moun, ak mesaj ki ladan l.",
         "Si yon moun te siyale w: rapò a, non ou ak imèl ou. Nou kenbe yo pou pwoteje lòt moun.",
     )
@@ -129,10 +149,24 @@ internal object KreyolGuard : GuardCopy {
         ProofNotice.Offline -> "Pa gen koneksyon. Anyen pa chanje."
         ProofNotice.Failed -> "Sa pa mache. Eseye ankò."
         ProofNotice.Unsure -> "Koneksyon an koupe. Nou poko konnen si kont lan efase. Peze ankò."
+        ProofNotice.SignedOut -> "Ou pa konekte ankò sou telefòn sa a. Antre ankò."
     }
 }
 
 internal object FrenchGuard : GuardCopy {
+    override val resetTitle = "Choisir un nouveau mot de passe"
+    override val newPassword = "Nouveau mot de passe"
+    override val changePassword = "Changer le mot de passe"
+    override fun resetNote(email: String) = "Si un compte existe avec $email, nous y avons envoyé un code. Tapez-le, puis choisissez un nouveau mot de passe."
+    override fun reset(notice: ResetNotice) = when (notice) {
+        ResetNotice.NeedCode -> "Entrez les 6 chiffres reçus par e-mail."
+        ResetNotice.WrongCode -> "Ce code est faux ou n’est plus valable. Vérifiez-le ou demandez-en un autre."
+        ResetNotice.NeedPassword -> "Le mot de passe doit avoir au moins 8 caractères."
+        ResetNotice.SentAgain -> "Un autre code est parti. Regardez aussi dans les spams."
+        ResetNotice.TooManyTries -> "Trop d’essais. Attendez un peu, puis réessayez."
+        ResetNotice.Offline -> "Pas de connexion. Rien n’a changé."
+        ResetNotice.Unknown -> "Ça n’a pas marché. Réessayez."
+    }
     override val security = "Sécurité"
     override val twoSteps = "Connexion en deux étapes"
     override val on = "Activée"
@@ -169,6 +203,7 @@ internal object FrenchGuard : GuardCopy {
     )
     override val deleteStays = "Ce qui reste"
     override val deleteStaysList = listOf(
+        "Vos messages disparaissent tout de suite pour tout le monde. Nous en gardons une copie fermée pendant 30 jours, au cas où quelqu’un vous signale, puis elle est effacée.",
         "Les signalements que vous avez faits, avec les messages joints.",
         "Si quelqu’un vous a signalé : le signalement, votre nom et votre e-mail. Nous les gardons pour protéger les autres.",
     )
@@ -208,10 +243,24 @@ internal object FrenchGuard : GuardCopy {
         ProofNotice.Offline -> "Pas de connexion. Rien n’a changé."
         ProofNotice.Failed -> "Ça n’a pas marché. Réessayez."
         ProofNotice.Unsure -> "La connexion a coupé. Nous ne savons pas encore si le compte est supprimé. Appuyez encore."
+        ProofNotice.SignedOut -> "Vous n’êtes plus connecté sur ce téléphone. Connectez-vous de nouveau."
     }
 }
 
 internal object EnglishGuard : GuardCopy {
+    override val resetTitle = "Choose a new password"
+    override val newPassword = "New password"
+    override val changePassword = "Change password"
+    override fun resetNote(email: String) = "If there is an account for $email, we sent a code there. Type it, then choose a new password."
+    override fun reset(notice: ResetNotice) = when (notice) {
+        ResetNotice.NeedCode -> "Enter the 6 digits from the email."
+        ResetNotice.WrongCode -> "That code is wrong or has run out. Check it, or ask for another."
+        ResetNotice.NeedPassword -> "The password needs at least 8 characters."
+        ResetNotice.SentAgain -> "Another code is on its way. Check spam too."
+        ResetNotice.TooManyTries -> "Too many tries. Wait a little, then try again."
+        ResetNotice.Offline -> "No connection. Nothing has changed."
+        ResetNotice.Unknown -> "That didn’t work. Try again."
+    }
     override val security = "Security"
     override val twoSteps = "2-step sign-in"
     override val on = "On"
@@ -248,6 +297,7 @@ internal object EnglishGuard : GuardCopy {
     )
     override val deleteStays = "What stays"
     override val deleteStaysList = listOf(
+        "Your messages disappear for everyone right away. We keep a locked copy for 30 days in case someone reports you, then erase it.",
         "Reports you made about someone, with the messages in them.",
         "If someone reported you: the report, your name and your email. We keep them to protect other people.",
     )
@@ -287,5 +337,6 @@ internal object EnglishGuard : GuardCopy {
         ProofNotice.Offline -> "No connection. Nothing changed."
         ProofNotice.Failed -> "That didn’t work. Try again."
         ProofNotice.Unsure -> "The connection dropped. We don’t know yet if the account is deleted. Press again."
+        ProofNotice.SignedOut -> "You are no longer signed in on this phone. Sign in again."
     }
 }

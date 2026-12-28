@@ -6,6 +6,7 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import com.vibenou.core.auth.Session
 import com.vibenou.core.auth.SessionVault
+import com.vibenou.core.auth.Step
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -21,7 +22,7 @@ class KeystoreSessionVault(context: Context) : SessionVault {
         val cipher = Cipher.getInstance(MODE)
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, IV_SIZE))
         val parts = String(cipher.doFinal(bytes, IV_SIZE, bytes.size - IV_SIZE)).split('\n')
-        Session(parts[0], parts[1], parts[2], parts[3])
+        Session(parts[0], parts[1], parts[2], Step.valueOf(parts[3]))
     }.getOrElse {
         clear()
         null
@@ -30,7 +31,7 @@ class KeystoreSessionVault(context: Context) : SessionVault {
     override fun write(session: Session) {
         val cipher = Cipher.getInstance(MODE)
         cipher.init(Cipher.ENCRYPT_MODE, key())
-        val plain = listOf(session.userId, session.email, session.idToken, session.refreshToken).joinToString("\n")
+        val plain = listOf(session.userId, session.email, session.token, session.step.name).joinToString("\n")
         val sealed = cipher.iv + cipher.doFinal(plain.toByteArray())
         prefs.edit().putString(NAME, Base64.encodeToString(sealed, Base64.NO_WRAP)).apply()
     }

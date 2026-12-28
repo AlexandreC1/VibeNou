@@ -12,9 +12,9 @@ android {
         applicationId = "com.vibenou.vibenou"
         minSdk = 26
         targetSdk = 36
-        versionCode = 102
-        versionName = "2.0.0-preview3"
-        buildConfigField("String", "LAB", "\"\"")
+        versionCode = 103
+        versionName = "2.0.0-preview4"
+        buildConfigField("String", "SERVER", "\"\"")
         listOf("PUSH_APP", "PUSH_KEY", "PUSH_PROJECT", "PUSH_SENDER").forEach { buildConfigField("String", it, "\"\"") }
     }
 
@@ -43,7 +43,7 @@ android {
         create("lab") {
             initWith(getByName("preview"))
             applicationIdSuffix = ".lab"
-            buildConfigField("String", "LAB", "\"10.0.2.2\"")
+            buildConfigField("String", "SERVER", "\"http://10.0.2.2:8080\"")
         }
     }
 

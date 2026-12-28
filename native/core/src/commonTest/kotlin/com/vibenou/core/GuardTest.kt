@@ -8,6 +8,7 @@ import com.vibenou.core.auth.SecondStep
 import com.vibenou.core.auth.Session
 import com.vibenou.core.auth.SessionVault
 import com.vibenou.core.auth.SignInModel
+import com.vibenou.core.auth.Step
 import com.vibenou.core.auth.StepAnswer
 import com.vibenou.core.auth.StepKey
 import com.vibenou.core.auth.StepModel
@@ -16,8 +17,6 @@ import com.vibenou.core.auth.needsCode
 import com.vibenou.core.auth.stepOn
 import com.vibenou.core.me.Kept
 import com.vibenou.core.me.LeaveModel
-import kotlin.io.encoding.Base64
-import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -26,51 +25,49 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
-@OptIn(ExperimentalEncodingApi::class)
-private fun token(claims: String) = "x." + Base64.UrlSafe.encode(claims.encodeToByteArray()).trimEnd('=') + ".x"
-
-private fun session(claims: String) = Session("nadia", "nadia@example.com", token(claims), "r")
-
-private class GuardServer : AuthGateway, SecondStep, SessionVault {
+private class GuardServer : AuthGateway, SessionVault {
     var on = false
-    var time = 100
-    var passed = setOf<Int>()
     var gone = false
     var kept: Session? = null
     var erasing: () -> Kept<Unit> = { gone = true; Kept.Yes(Unit) }
 
-    private fun fresh() = session(if (on) """{"auth_time":$time,"step":true,"ok":$passed}""" else """{"auth_time":$time}""")
+    val steps = object : SecondStep {
+        override suspend fun start(session: Session): Kept<StepKey> = Kept.Yes(StepKey("ABCD", "otpauth://totp/x"))
+        override suspend fun confirm(session: Session, code: String): Kept<StepAnswer> {
+            if (code != "123456") return Kept.Yes(StepAnswer())
+            on = true
+            return Kept.Yes(StepAnswer(done = true, codes = listOf("aaaaa-bbbbb")))
+        }
 
-    override suspend fun signIn(email: String, password: String): AuthResult {
-        if (gone || password != "lakay2026") return AuthResult.Failure(AuthProblem.WrongCredentials)
-        time++
-        return AuthResult.Success(fresh())
+        override suspend fun pass(session: Session, code: String): Kept<StepAnswer> = when (code) {
+            "123456" -> Kept.Yes(StepAnswer(done = true))
+            "wait" -> Kept.Yes(StepAnswer(wait = 15))
+            else -> Kept.Yes(StepAnswer(left = 4))
+        }
+
+        override suspend fun stop(session: Session, code: String): Kept<StepAnswer> {
+            if (code != "123456") return Kept.Yes(StepAnswer(left = 4))
+            on = false
+            return Kept.Yes(StepAnswer(done = true))
+        }
     }
 
-    override suspend fun renew(session: Session): AuthResult = AuthResult.Success(fresh())
-    override suspend fun sendPasswordReset(email: String): AuthProblem? = null
+    override suspend fun signIn(email: String, password: String): AuthResult =
+        if (gone || password != "lakay2026") AuthResult.Failure(AuthProblem.WrongCredentials)
+        else AuthResult.Success(Session("nadia", email, "word", if (on) Step.Asked else Step.Off))
+
     override suspend fun signUp(email: String, password: String) = signIn(email, password)
+    override suspend fun signOut(session: Session) = Unit
+    override suspend fun forgot(email: String, language: String): AuthProblem? = null
+    override suspend fun reset(email: String, code: String, password: String): AuthProblem? = null
     override suspend fun sendConfirmation(session: Session, language: String): AuthProblem? = null
+    override suspend fun confirm(session: Session, code: String): AuthProblem? = null
     override suspend fun confirmed(session: Session) = true
-
-    override suspend fun start(session: Session): Kept<StepKey> = Kept.Yes(StepKey("ABCD", "otpauth://totp/x"))
-    override suspend fun confirm(session: Session, code: String): Kept<StepAnswer> {
-        if (code != "123456") return Kept.Yes(StepAnswer())
-        on = true
-        passed = setOf(time)
-        return Kept.Yes(StepAnswer(done = true, codes = listOf("aaaaa-bbbbb")))
-    }
-
-    override suspend fun pass(session: Session, code: String): Kept<StepAnswer> = when (code) {
-        "123456" -> Kept.Yes(StepAnswer(done = true)).also { passed = passed + time }
-        "wait" -> Kept.Yes(StepAnswer(wait = 15))
-        else -> Kept.Yes(StepAnswer(left = 4))
-    }
-
-    override suspend fun stop(session: Session, code: String): Kept<StepAnswer> {
-        if (code != "123456") return Kept.Yes(StepAnswer(left = 4))
-        on = false
-        return Kept.Yes(StepAnswer(done = true))
+    override suspend fun prove(session: Session, password: String, code: String?): ProofNotice? = when {
+        gone -> ProofNotice.SignedOut
+        password != "lakay2026" -> ProofNotice.WrongPassword
+        on && code != "123456" -> ProofNotice.WrongCode(4)
+        else -> null
     }
 
     override fun read() = kept
@@ -85,9 +82,9 @@ private class GuardServer : AuthGateway, SecondStep, SessionVault {
 
 class GuardTest {
     private val server = GuardServer()
-    private val signIn = SignInModel(server, server) { server }
-    private val step = StepModel(server, { server }, server)
-    private val leave = LeaveModel(server, { server }, { server.erasing() }, server)
+    private val signIn = SignInModel(server, server, { "ht" }) { server.steps }
+    private val step = StepModel(server, { server.steps }, server)
+    private val leave = LeaveModel(server, { server.erasing() }, server)
 
     private suspend fun enter() {
         signIn.email("nadia@example.com")
@@ -102,16 +99,6 @@ class GuardTest {
         step.code("123456")
         step.next()
         step.next()
-    }
-
-    @Test
-    fun readsWhatTheTokenSays() {
-        assertFalse(session("""{"auth_time":5}""").needsCode)
-        assertTrue(session("""{"auth_time":5,"step":true}""").needsCode)
-        assertTrue(session("""{"auth_time":5,"step":true,"ok":[4]}""").needsCode)
-        assertFalse(session("""{"auth_time":5,"step":true,"ok":[4,5]}""").needsCode)
-        assertTrue(session("""{"auth_time":5,"step":true,"ok":[5]}""").stepOn)
-        assertFalse(Session("a", "b", "phone-", "phone-").needsCode)
     }
 
     @Test
@@ -161,8 +148,8 @@ class GuardTest {
 
     @Test
     fun aSessionFromBeforeAsksForACode() = runTest {
-        server.kept = session("""{"auth_time":5,"step":true,"ok":[4]}""")
-        val again = SignInModel(server, server) { server }
+        server.kept = Session("nadia", "nadia@example.com", "word", Step.Asked)
+        val again = SignInModel(server, server, { "ht" }) { server.steps }
         assertNull(again.state.value.session)
         assertNotNull(again.state.value.halfway)
     }

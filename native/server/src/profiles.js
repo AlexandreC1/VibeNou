@@ -19,11 +19,12 @@ export function profiles(app, { db, bucket, limit }) {
   app.get('/v1/me', { config: { half: true } }, async (request) => {
     const { id, email, confirmed, passed, lock } = request.me
     if (!passed) return { id, email, confirmed, step: true, passed }
-    const [mine, profile] = await db.as(id, async (ask) => [
+    const [mine, profile, kept] = await db.as(id, async (ask) => [
       (await ask('select born, gender, seeking, language from app.members where id = $1', [id]))[0],
       (await ask(`select ${CARD_FIELDS} from app.profiles where member_id = $1`, [id]))[0],
+      (await ask('select photo from app.profiles where member_id = $1', [id]))[0]?.photo,
     ])
-    return { id, email, confirmed, step: lock, passed, ...mine, profile: profile ?? null }
+    return { id, email, confirmed, step: lock, passed, ...mine, profile: profile ?? null, photo: kept ? { state: 'open', ...links(kept) } : null }
   })
 
   app.put('/v1/me/profile', {

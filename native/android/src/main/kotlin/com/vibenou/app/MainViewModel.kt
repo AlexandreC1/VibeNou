@@ -5,9 +5,9 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.vibenou.app.data.isOnPhone
+import com.vibenou.app.ui.haitiToday
 import com.vibenou.core.auth.SignInModel
 import com.vibenou.core.auth.StepModel
-import com.vibenou.core.auth.needsCode
 import com.vibenou.core.chat.AlertChoice
 import com.vibenou.core.chat.ChatModel
 import com.vibenou.core.me.JoinModel
@@ -18,6 +18,7 @@ import com.vibenou.core.me.MyProfile
 import com.vibenou.core.people.Person
 import com.vibenou.core.people.PhotoChoice
 import com.vibenou.core.people.TodayModel
+import com.vibenou.core.safety.Blocked
 import com.vibenou.core.safety.SafetyModel
 import com.vibenou.core.text.Language
 import kotlinx.coroutines.coroutineScope
@@ -29,9 +30,9 @@ import kotlinx.coroutines.launch
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as VibeNouApp
-    val signIn = SignInModel(app.auth, app.vault) { if (app.onPhoneOnly) null else app.second }
+    val signIn = SignInModel(app.auth, app.vault, { app.settings.language.code }) { if (app.onPhoneOnly) null else app.second }
     val step = StepModel(app.auth, { app.second }, app.vault)
-    val erasing = LeaveModel(app.auth, { app.second }, app.eraser, app.vault)
+    val erasing = LeaveModel(app.auth, app.eraser, app.vault)
     val chat = ChatModel(
         app::chats, app::people, app::safety, app.settings,
         owner = { app.vault.read()?.userId ?: "guest" },
@@ -47,6 +48,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         app.auth, app.profiles, app.vault, app.settings,
         confirms = !app.onPhoneOnly,
         language = { app.settings.language.code },
+        today = ::haitiToday,
     )
     val onPhoneOnly = app.onPhoneOnly
     val withMembers: Boolean get() = app.withMembers
@@ -81,6 +83,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         today.setMyPhoto(app.settings.photo)
         loadMe()
+        viewModelScope.launch { app.dropped.collect { if (inside.value && app.vault.read() != null) signedOut() } }
     }
 
     fun load() {
@@ -94,23 +97,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadMe() {
         viewModelScope.launch {
-            if (halfway()) return@launch
             me.load()
-            if (halfway()) return@launch
             step.look()
             me.state.value.profile?.let(::show)
             loadPeople()
         }
-    }
-
-    private fun halfway(): Boolean {
-        if (app.vault.read()?.needsCode != true) return false
-        if (inside.value) {
-            signIn.check()
-            chat.close()
-            mutableInside.value = false
-        }
-        return true
     }
 
     fun prove() {
@@ -120,9 +111,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun forgetHalfway() {
-        if (app.vault.read() != null) leave() else signIn.signOut()
-    }
+    fun forgetHalfway() = signIn.signOut()
 
     fun stepNext() {
         viewModelScope.launch { step.next() }
@@ -170,7 +159,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun follow(id: String) {
-        if (!app.withMembers || halfway()) return
+        if (!app.withMembers) return
         viewModelScope.launch {
             startOver()
             chat.refresh()
@@ -204,11 +193,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun stayFresh() {
         if (!app.withMembers) return
         if (me.state.value.unconfirmed) loadMe()
+        coroutineScope {
+            launch { app.live.listen { heard(it) } }
+            launch { checkNow() }
+        }
+    }
+
+    private suspend fun heard(id: String?) {
+        if (me.state.value.profile == null || me.state.value.unconfirmed) return
+        if (chat.state.value.open?.person?.id == id) chat.look() else chat.refresh(all = id == null)
+    }
+
+    private suspend fun checkNow() {
         var turn = 0
         while (true) {
             val open = chat.state.value.open != null
-            delay(if (open) 5_000 else 20_000)
-            if (halfway()) return
+            delay(if (app.live.connected) 60_000 else if (open) 5_000 else 20_000)
             if (me.state.value.profile == null || me.state.value.unconfirmed) continue
             if (chat.state.value.open != null) chat.look() else chat.refresh(all = turn++ % 15 == 14)
         }
@@ -231,6 +231,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startSafety(person: Person) = safety.start(person, hasChat = chat.state.value.chats.any { it.person.id == person.id })
+
+    fun startSafety(gone: Blocked) = safety.start(gone)
 
     fun block() {
         viewModelScope.launch { safety.block() }
@@ -333,8 +335,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun resetPassword() {
-        viewModelScope.launch { signIn.resetPassword() }
+    fun forgot() {
+        viewModelScope.launch { signIn.forgot() }
+    }
+
+    fun changePassword() {
+        viewModelScope.launch { signIn.changePassword() }
+    }
+
+    fun resetCodeAgain() {
+        viewModelScope.launch { signIn.sendCodeAgain() }
     }
 
     fun send() {
@@ -346,7 +356,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun leave() {
-        app.vault.read()?.takeIf { app.withMembers }?.let { app.scope.launch { app.doorbell.leave(it) } }
+        app.vault.read()?.takeIf { app.withMembers }?.let {
+            app.scope.launch {
+                app.doorbell.leave(it)
+                app.auth.signOut(it)
+            }
+        }
+        signedOut()
+    }
+
+    private fun signedOut() {
         app.alerts.clear()
         signIn.signOut()
         emptied()

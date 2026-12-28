@@ -5,6 +5,7 @@ import android.util.Base64
 import com.vibenou.core.auth.AuthGateway
 import com.vibenou.core.auth.AuthProblem
 import com.vibenou.core.auth.AuthResult
+import com.vibenou.core.auth.ProofNotice
 import com.vibenou.core.auth.Session
 import com.vibenou.core.me.AccountEraser
 import com.vibenou.core.me.Kept
@@ -33,7 +34,7 @@ class OnPhoneAuth(context: Context) : AuthGateway {
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         val id = MARK + UUID.randomUUID()
         prefs.edit().putString(name, listOf(id, text(salt), text(hash(password, salt))).joinToString("|")).apply()
-        AuthResult.Success(Session(id, email, MARK, MARK))
+        AuthResult.Success(Session(id, email, MARK))
     }
 
     override suspend fun signIn(email: String, password: String): AuthResult {
@@ -41,19 +42,20 @@ class OnPhoneAuth(context: Context) : AuthGateway {
             ?: return AuthResult.Failure(AuthProblem.WrongCredentials)
         return withContext(Dispatchers.Default) {
             val same = MessageDigest.isEqual(hash(password, bytes(kept[1])), bytes(kept[2]))
-            if (same) AuthResult.Success(Session(kept[0], email, MARK, MARK))
+            if (same) AuthResult.Success(Session(kept[0], email, MARK))
             else AuthResult.Failure(AuthProblem.WrongCredentials)
         }
     }
 
-    override suspend fun sendPasswordReset(email: String): AuthProblem? = AuthProblem.Unknown
-
+    override suspend fun signOut(session: Session) = Unit
+    override suspend fun forgot(email: String, language: String): AuthProblem? = AuthProblem.Unknown
+    override suspend fun reset(email: String, code: String, password: String): AuthProblem? = AuthProblem.Unknown
     override suspend fun sendConfirmation(session: Session, language: String): AuthProblem? = null
-
+    override suspend fun confirm(session: Session, code: String): AuthProblem? = null
     override suspend fun confirmed(session: Session): Boolean = true
 
-    override suspend fun renew(session: Session): AuthResult =
-        if (session.isOnPhone()) AuthResult.Success(session) else AuthResult.Failure(AuthProblem.WrongCredentials)
+    override suspend fun prove(session: Session, password: String, code: String?): ProofNotice? =
+        if (signIn(session.email, password) is AuthResult.Success) null else ProofNotice.WrongPassword
 
     fun erase(userId: String): Boolean {
         val name = prefs.all.entries.firstOrNull { (it.value as? String)?.startsWith("$userId|") == true }?.key ?: return false

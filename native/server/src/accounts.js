@@ -54,14 +54,6 @@ export function accounts(app, { db, limit, out, key }) {
     return { id: who.id, email: address, token: await open(who.id, !who.lock), step: who.lock }
   })
 
-  app.post('/v1/auth/again', { ...body(['password'], { password }), config: { half: true } }, async (request) => {
-    await limit(`enter:${request.me.email}`, '15 minutes', 10)
-    const [who] = await db.ask('select * from app.enter($1)', [request.me.email])
-    if (!await opens(request.body.password, who?.password)) throw new No(401, 'wrong')
-    await db.as(request.me.id, (ask) => ask('update app.sessions set proved_at = now(), passed = $2 where token = $1', [request.me.hash, !who.lock]))
-    return { step: who.lock }
-  })
-
   app.post('/v1/auth/sign-out', { config: { half: true } }, async (request) => {
     await db.as(request.me.id, (ask) => ask('delete from app.sessions where token = $1', [request.me.hash]))
     await out([request.me.id])
@@ -120,6 +112,19 @@ export function accounts(app, { db, limit, out, key }) {
         [me.id, next.codes, next.used, next.wrong, next.turns, next.until])
     }
     return reply
+  })
+
+  app.post('/v1/auth/again', body(['password'], { password, code: { type: 'string', maxLength: 40 } }), async (request) => {
+    const { me } = request
+    await limit(`enter:${me.email}`, '15 minutes', 10)
+    const [who] = await db.ask('select * from app.enter($1)', [me.email])
+    if (!await opens(request.body.password, who?.password)) throw new No(401, 'wrong')
+    if (me.lock) {
+      const reply = await check(me, request.body.code)
+      if (!reply.done) return reply
+    }
+    await db.as(me.id, (ask) => ask('update app.sessions set proved_at = now() where token = $1', [me.hash]))
+    return { done: true }
   })
 
   app.post('/v1/auth/step', {

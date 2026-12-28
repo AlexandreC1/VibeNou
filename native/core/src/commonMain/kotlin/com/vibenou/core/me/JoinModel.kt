@@ -3,6 +3,7 @@ package com.vibenou.core.me
 import com.vibenou.core.auth.AuthGateway
 import com.vibenou.core.auth.AuthProblem
 import com.vibenou.core.auth.AuthResult
+import com.vibenou.core.auth.MAIL_CODE
 import com.vibenou.core.auth.Session
 import com.vibenou.core.auth.SessionVault
 import com.vibenou.core.auth.looksLikeEmail
@@ -17,15 +18,17 @@ import kotlinx.coroutines.flow.update
 enum class JoinStep { Account, About, Seeking, Interests, Words, Photo, Confirm }
 
 enum class JoinNotice {
-    NeedEmail, NeedPassword, EmailTaken, WeakPassword, TooManyTries, NeedName, NeedAge, TooYoung,
-    NeedPlace, NeedChoice, NotConfirmed, SentAgain, Offline, Unknown,
+    NeedEmail, NeedPassword, EmailTaken, WeakPassword, TooManyTries, NeedName, NeedBirth, TooYoung,
+    NeedPlace, NeedChoice, NeedCode, WrongCode, SentAgain, Offline, Unknown,
 }
 
 data class JoinState(
     val step: JoinStep = JoinStep.Account,
     val email: String = "",
     val password: String = "",
-    val ageText: String = "",
+    val birthText: String = "",
+    val age: Int? = null,
+    val code: String = "",
     val draft: MyProfile = MyProfile(),
     val prompt: PromptId = PromptId.MakesMeLaugh,
     val photo: MyPhoto? = null,
@@ -56,6 +59,7 @@ class JoinModel(
     private val drafts: DraftKeeper,
     private val confirms: Boolean,
     private val language: () -> String,
+    private val today: () -> String,
 ) {
     private val mutable = MutableStateFlow(JoinState())
     val state: StateFlow<JoinState> = mutable.asStateFlow()
@@ -80,10 +84,13 @@ class JoinModel(
     fun photo(value: MyPhoto?) = change { it.copy(photo = value) }
     fun prompt(value: PromptId) = change { it.copy(prompt = value) }
 
-    fun age(value: String) = change {
-        val digits = value.filter(Char::isDigit).take(3)
-        it.copy(ageText = digits, draft = it.draft.copy(age = digits.toIntOrNull()))
+    fun birth(value: String) = change {
+        val digits = value.filter(Char::isDigit).take(8)
+        val born = dateFrom(digits)
+        it.copy(birthText = digits, age = born?.let { date -> ageOn(date, today()) }, draft = it.draft.copy(born = born))
     }
+
+    fun code(value: String) = change { it.copy(code = value.filter(Char::isDigit).take(MAIL_CODE)) }
 
     fun interest(value: Interest) = draft {
         it.copy(interests = if (value in it.interests) it.interests - value else it.interests + value)
@@ -134,7 +141,8 @@ class JoinModel(
     private fun open(state: JoinState, profile: MyProfile) {
         mutable.value = state.copy(
             draft = profile,
-            ageText = profile.age?.toString().orEmpty(),
+            birthText = profile.born?.let(::digitsOf).orEmpty(),
+            age = profile.born?.let { ageOn(it, today()) },
             prompt = profile.words.keys.firstOrNull() ?: PromptId.MakesMeLaugh,
         )
     }
@@ -175,32 +183,20 @@ class JoinModel(
     }
 
     private suspend fun confirm() {
+        val session = vault.read() ?: return
         mutable.update { it.copy(busy = true, notice = null) }
-        val session = fresh()
-        val confirmed = session?.let { auth.confirmed(it) }
-        mutable.update {
-            when (confirmed) {
-                true -> it.copy(busy = false, done = true)
-                false -> it.copy(busy = false, notice = JoinNotice.NotConfirmed)
-                null -> it.copy(busy = false, notice = JoinNotice.Offline)
-            }
-        }
+        val problem = auth.confirm(session, mutable.value.code)
+        mutable.update { if (problem == null) it.copy(busy = false, done = true) else it.copy(busy = false, notice = problem.toNotice()) }
     }
 
     private suspend fun askToConfirm(): AuthProblem? {
-        val session = fresh() ?: return AuthProblem.Offline
+        val session = vault.read() ?: return AuthProblem.Unknown
         return auth.sendConfirmation(session, language())
-    }
-
-    private suspend fun fresh(): Session? {
-        val renewed = vault.read()?.let { auth.renew(it) } as? AuthResult.Success ?: return null
-        vault.write(renewed.session)
-        return renewed.session
     }
 
     private fun missing(now: JoinState): JoinNotice? {
         val draft = now.draft
-        val age = draft.age
+        val age = now.age
         return when (now.step) {
             JoinStep.Account -> when {
                 !looksLikeEmail(now.email.trim()) -> JoinNotice.NeedEmail
@@ -209,12 +205,13 @@ class JoinModel(
             }
             JoinStep.About -> when {
                 draft.name.isBlank() -> JoinNotice.NeedName
-                age == null || age > OLDEST -> JoinNotice.NeedAge
+                age == null || age !in 0..OLDEST -> JoinNotice.NeedBirth
                 age < ADULT -> JoinNotice.TooYoung
                 draft.livesIn.isBlank() -> JoinNotice.NeedPlace
                 else -> null
             }
             JoinStep.Seeking -> if (draft.gender == null || draft.seeking == null) JoinNotice.NeedChoice else null
+            JoinStep.Confirm -> if (now.code.length < MAIL_CODE) JoinNotice.NeedCode else null
             else -> null
         }
     }
@@ -233,8 +230,9 @@ class JoinModel(
     private fun AuthProblem.toNotice() = when (this) {
         AuthProblem.EmailTaken -> JoinNotice.EmailTaken
         AuthProblem.WeakPassword -> JoinNotice.WeakPassword
+        AuthProblem.WrongCode -> JoinNotice.WrongCode
         AuthProblem.TooManyTries -> JoinNotice.TooManyTries
         AuthProblem.Offline -> JoinNotice.Offline
-        AuthProblem.WrongCredentials, AuthProblem.Disabled, AuthProblem.Unknown -> JoinNotice.Unknown
+        AuthProblem.WrongCredentials, AuthProblem.Unknown -> JoinNotice.Unknown
     }
 }

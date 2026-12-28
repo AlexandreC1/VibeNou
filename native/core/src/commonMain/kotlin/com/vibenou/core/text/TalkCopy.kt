@@ -40,6 +40,9 @@ interface TalkCopy {
     val danger: String
     val moneyWarning: String
     val blockedPeople: String
+    val leftPeople: String
+    val leftNote: String
+    val reportLeft: String
     val unblock: String
     val unblockFailed: String
     val unread: String
@@ -98,6 +101,9 @@ internal object KreyolTalk : TalkCopy {
     override val danger = "Si ou an danje kounye a, rele lapolis."
     override val moneyWarning = "Pa janm voye lajan bay yon moun ou poko rankontre."
     override val blockedPeople = "Moun ou bloke"
+    override val leftPeople = "Moun ki efase kont yo"
+    override val leftNote = "Ou ka siyale yo pandan 30 jou."
+    override val reportLeft = "Siyale"
     override val unblock = "Debloke"
     override val unblockFailed = "Moun nan toujou bloke. Eseye ankò."
     override val unread = "Ou poko li l"
@@ -165,6 +171,9 @@ internal object FrenchTalk : TalkCopy {
     override val danger = "Si vous êtes en danger maintenant, appelez la police."
     override val moneyWarning = "N’envoyez jamais d’argent à quelqu’un que vous n’avez pas encore rencontré."
     override val blockedPeople = "Personnes bloquées"
+    override val leftPeople = "Personnes qui ont supprimé leur compte"
+    override val leftNote = "Vous pouvez les signaler pendant 30 jours."
+    override val reportLeft = "Signaler"
     override val unblock = "Débloquer"
     override val unblockFailed = "Cette personne est toujours bloquée. Réessayez."
     override val unread = "Non lu"
@@ -232,6 +241,9 @@ internal object EnglishTalk : TalkCopy {
     override val danger = "If you’re in danger right now, call the police."
     override val moneyWarning = "Never send money to someone you haven’t met yet."
     override val blockedPeople = "People you blocked"
+    override val leftPeople = "People who deleted their account"
+    override val leftNote = "You can report them for 30 days."
+    override val reportLeft = "Report"
     override val unblock = "Unblock"
     override val unblockFailed = "This person is still blocked. Try again."
     override val unread = "Unread"

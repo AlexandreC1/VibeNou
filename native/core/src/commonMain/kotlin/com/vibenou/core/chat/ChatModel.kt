@@ -8,7 +8,6 @@ import com.vibenou.core.people.Person
 import com.vibenou.core.people.Picture
 import com.vibenou.core.people.PromptId
 import com.vibenou.core.safety.SafetyStore
-import kotlin.random.Random
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -251,10 +250,4 @@ class ChatModel(
     }
 
     private fun Pending.line(state: LineState) = Line(id, mine = true, text, at, about, state = state)
-
-    private fun newId() = buildString { repeat(20) { append(LETTERS[Random.nextInt(LETTERS.length)]) } }
-
-    private companion object {
-        const val LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
-    }
 }

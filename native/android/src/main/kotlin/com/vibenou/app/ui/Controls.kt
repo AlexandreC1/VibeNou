@@ -51,14 +51,20 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vibenou.core.chat.Line
@@ -260,6 +266,23 @@ fun Pick(text: String, chosen: Boolean, onChoose: () -> Unit) {
     ) { Words(text, Type.body(20, strong = true)) }
 }
 
+private class DateShape(private val shape: String, private val quiet: Color) : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val typed = text.text
+        val shown = buildAnnotatedString {
+            shape.forEachIndexed { index, letter ->
+                if (index == 2 || index == 4) withStyle(SpanStyle(if (index < typed.length) Color.Unspecified else quiet)) { append(" / ") }
+                if (index < typed.length) append(typed[index]) else withStyle(SpanStyle(quiet)) { append(letter) }
+            }
+        }
+        val places = object : OffsetMapping {
+            override fun originalToTransformed(offset: Int) = offset + (if (offset >= 2) 3 else 0) + (if (offset >= 4) 3 else 0)
+            override fun transformedToOriginal(offset: Int) = (offset - (if (offset > 2) minOf(3, offset - 2) else 0) - (if (offset > 7) minOf(3, offset - 7) else 0)).coerceIn(0, typed.length)
+        }
+        return TransformedText(shown, places)
+    }
+}
+
 @Composable
 fun Blank(
     value: String,
@@ -267,10 +290,12 @@ fun Blank(
     onChange: (String) -> Unit,
     after: String? = null,
     note: String? = null,
+    shape: String? = null,
     wrong: Boolean = false,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
     actions: KeyboardActions = KeyboardActions.Default,
 ) {
+    val quiet = Tone.Quiet
     val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     val edge = if (wrong) Tone.Alert else if (focused) Tone.Ink else Tone.Edge
@@ -280,7 +305,8 @@ fun Blank(
             value = value,
             onValueChange = onChange,
             singleLine = true,
-            textStyle = Type.pen(27, line = 1.7f, cap = 1.35f).copy(color = Tone.Ink),
+            textStyle = if (shape == null) Type.pen(27, line = 1.7f, cap = 1.35f).copy(color = Tone.Ink) else Type.body(21).copy(color = Tone.Ink),
+            visualTransformation = if (shape == null) VisualTransformation.None else remember(shape, quiet) { DateShape(shape, quiet) },
             cursorBrush = SolidColor(Tone.Ink),
             keyboardOptions = keyboard,
             keyboardActions = actions,
@@ -294,7 +320,7 @@ fun Blank(
                             drawLine(edge, Offset(0f, y), Offset(size.width, y), thick, StrokeCap.Round)
                         }
                         .heightIn(min = 56.dp)
-                        .padding(horizontal = 6.dp),
+                        .padding(start = 6.dp, end = 6.dp, bottom = if (shape == null) 0.dp else 12.dp),
                     contentAlignment = Alignment.BottomStart,
                 ) { inner() }
             },

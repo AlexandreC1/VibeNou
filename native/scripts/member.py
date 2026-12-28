@@ -1,42 +1,20 @@
-import base64
 import json
+import subprocess
 import time
 import urllib.error
 import urllib.request
+import uuid
 
-HOST = "http://127.0.0.1"
-AUTH = f"{HOST}:9099"
-ROOT = "projects/demo-vibenou/databases/(default)/documents"
-DATA = f"{HOST}:8080/v1"
-
-
-def text(value):
-    return {"stringValue": value}
+SERVER = "http://127.0.0.1:8080"
+AROUND = "http://127.0.0.1:2526"
 
 
-def number(value):
-    return {"integerValue": str(value)}
-
-
-def flag(value):
-    return {"booleanValue": value}
-
-
-def many(values):
-    return {"arrayValue": {"values": values}}
-
-
-def fields(values):
-    return {"mapValue": {"fields": values}}
-
-
-def call(url, body=None, token="owner", form=False):
-    data = None if body is None else (body.encode() if form else json.dumps(body).encode())
-    kind = "application/x-www-form-urlencoded" if form else "application/json"
-    headers = {"Content-Type": kind}
+def call(path, body=None, token=None, method=None, raw=None):
+    data = raw if raw is not None else None if body is None else json.dumps(body).encode()
+    headers = {"Content-Type": "application/octet-stream" if raw is not None else "application/json"} if data is not None else {}
     if token:
         headers["Authorization"] = f"Bearer {token}"
-    request = urllib.request.Request(url, data, headers)
+    request = urllib.request.Request(f"{SERVER}/v1{path}", data, headers, method=method or ("POST" if data is not None else "GET"))
     try:
         with urllib.request.urlopen(request, timeout=20) as reply:
             return reply.status, json.loads(reply.read() or b"{}")
@@ -44,85 +22,60 @@ def call(url, body=None, token="owner", form=False):
         return error.code, {}
 
 
-def confirm_newest(email):
-    codes = call(f"{AUTH}/emulator/v1/projects/demo-vibenou/oobCodes")[1]["oobCodes"]
-    call([c for c in codes if c["requestType"] == "VERIFY_EMAIL" and c["email"] == email][-1]["oobLink"])
+def around(what):
+    return json.loads(urllib.request.urlopen(f"{AROUND}/{what}", timeout=20).read())
+
+
+def mailed(email, after=0):
+    for _ in range(40):
+        codes = [one["code"] for one in around("letters") if one["to"] == email]
+        if len(codes) > after:
+            return codes[-1]
+        time.sleep(0.5)
+    raise RuntimeError(f"no letter for {email}")
+
+
+def sql(query):
+    done = subprocess.run(["docker", "exec", "lab-db", "psql", "-U", "postgres", "-p", "5546", "vibenou", "-Atc", query], capture_output=True, text=True)
+    if done.returncode:
+        raise RuntimeError(done.stderr)
+    return done.stdout.strip()
+
+
+def fetch(link):
+    request = urllib.request.Request(link.replace("10.0.2.2", "127.0.0.1"), headers={"Host": link.split("/")[2]})
+    return urllib.request.urlopen(request, timeout=20).read()
 
 
 class Member:
     def __init__(self, name, gender, seeking, lives, interests, hidden=False):
         self.name = name
         self.email = f"{name.lower()}@example.com"
-        self.password = "lakay2026"
-        accounts = f"{AUTH}/identitytoolkit.googleapis.com/v1/accounts"
-        made = call(f"{accounts}:signUp?key=lab", {"email": self.email, "password": self.password, "returnSecureToken": True}, None)[1]
-        self.id, self.token = made["localId"], made["idToken"]
-        call(f"{accounts}:sendOobCode?key=lab", {"requestType": "VERIFY_EMAIL", "idToken": self.token}, None)
-        confirm_newest(self.email)
-        form = f"grant_type=refresh_token&refresh_token={made['refreshToken']}"
-        self.token = call(f"{AUTH}/securetoken.googleapis.com/v1/token?key=lab", form, None, form=True)[1]["id_token"]
-        likes = many([text(one) for one in interests])
-        account = {
-            "uid": text(self.id), "email": text(self.email), "name": text(name), "age": number(33), "bio": text(""),
-            "gender": text(gender), "preferredGender": text(seeking), "interests": likes,
-        }
-        card = {
-            "name": text(name), "age": number(33), "from": text("Okap"), "livesIn": text(lives), "interests": likes,
-            "moments": many([fields({"prompt": text("MySunday"), "answer": text("Yon bas konpa ki pran tan l.")})]),
-            "photoHidden": flag(hidden), "hasPhoto": flag(False),
-        }
-        assert self.commit(
-            self.write(f"users/{self.id}", account, ["createdAt", "lastActive"]),
-            self.write(f"profiles/{self.id}", card, ["updatedAt"]),
-        ) == 200
+        made = call("/auth/join", {"email": self.email, "password": "lakay2026"})[1]
+        self.id, self.token = made["id"], made["token"]
+        self.ask("/auth/code", {})
+        assert self.ask("/auth/confirm", {"code": mailed(self.email)})[0] == 200
+        assert self.ask("/me/profile", {
+            "name": name, "born": "1993-01-15", "gender": gender, "seeking": seeking, "from": "Okap", "livesIn": lives, "interests": interests,
+            "moments": [{"prompt": "MySunday", "answer": "Yon bas konpa ki pran tan l."}], "photoHidden": hidden,
+        }, "PUT")[0] == 200
 
-    def write(self, path, values, now=(), only=None, add=None):
-        write = {"update": {"name": f"{ROOT}/{path}", "fields": values}}
-        changes = [{"fieldPath": one, "setToServerValue": "REQUEST_TIME"} for one in now]
-        changes += [{"fieldPath": key, "increment": number(value)} for key, value in (add or {}).items()]
-        if changes:
-            write["updateTransforms"] = changes
-        if only is not None:
-            write["updateMask"] = {"fieldPaths": only}
-        return write
-
-    def commit(self, *writes):
-        return call(f"{DATA}/{ROOT}:commit", {"writes": list(writes)}, self.token)[0]
-
-    def get(self, path):
-        return call(f"{DATA}/{ROOT}/{path}", token=self.token)
-
-    def room(self, other):
-        return "chatRooms/" + "_".join(sorted([self.id, other]))
+    def ask(self, path, body=None, method=None):
+        return call(path, body, self.token, method)
 
     def messages(self, other):
-        status, found = self.get(f"{self.room(other)}/messages?pageSize=100")
-        rows = sorted(found.get("documents", []), key=lambda one: one["fields"]["timestamp"]["timestampValue"])
-        return status, [one["fields"]["message"]["stringValue"] for one in rows]
+        status, found = self.ask(f"/chats/{other}/messages")
+        return status, [one["text"] for one in found.get("lines", [])]
 
-    def say(self, other, words, answer=False):
-        head = {"lastMessage": text(words), "lastSender": text(self.id)}
-        if answer:
-            head["answered"] = flag(True)
-        room = self.room(other)
-        body = {"senderId": text(self.id), "receiverId": text(other), "message": text(words), "isRead": flag(False)}
-        return self.commit(
-            self.write(room, head, ["lastMessageTime"], list(head), {f"unreadCount.`{other}`": 1}),
-            self.write(f"{room}/messages/t{time.time_ns()}", body, ["timestamp"]),
-        )
+    def say(self, other, words):
+        return self.ask(f"/chats/{other}/messages", {"id": str(uuid.uuid4()), "text": words})[0]
 
     def block(self, other):
-        return self.commit(
-            self.write(f"users/{self.id}/blockedUsers/{other}", {"reason": text("block"), "name": text("x")}, ["blockedAt"]),
-            self.write(self.room(other), {"closedBy": text(self.id)}, only=["closedBy"]),
-        )
+        return self.ask(f"/blocks/{other}", {"name": "x"}, "PUT")[0]
 
     def unblock(self, other):
-        return self.commit(
-            {"delete": f"{ROOT}/users/{self.id}/blockedUsers/{other}"},
-            self.write(self.room(other), {}, only=["closedBy"]),
-        )
+        return self.ask(f"/blocks/{other}", method="DELETE")[0]
 
     def photo(self, other):
-        status, found = self.get(f"profiles/{other}/photo/current")
-        return status, len(base64.b64decode(found.get("fields", {}).get("image", {}).get("bytesValue", "")))
+        photo = self.ask(f"/members/{other}")[1].get("photo", {})
+        return photo.get("state"), len(fetch(photo["card"])) if "card" in photo else 0

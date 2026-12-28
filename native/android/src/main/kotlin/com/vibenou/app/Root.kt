@@ -69,6 +69,7 @@ import com.vibenou.app.ui.MeScreen
 import com.vibenou.app.ui.MessagesScreen
 import com.vibenou.app.ui.Notice
 import com.vibenou.app.ui.ProfileScreen
+import com.vibenou.app.ui.ResetScreen
 import com.vibenou.app.ui.SafetySheet
 import com.vibenou.app.ui.SignInScreen
 import com.vibenou.app.ui.StepScreen
@@ -211,13 +212,21 @@ private fun Door(model: MainViewModel, onLanguage: () -> Unit) {
         CodeScreen(state, model.signIn::code, model::prove, model::forgetHalfway)
         return
     }
+    state.reset?.let { reset ->
+        BackHandler(onBack = model.signIn::leaveReset)
+        ResetScreen(
+            reset, LocalCopy.current.saving, model.signIn::resetCode, model.signIn::resetPassword,
+            model::changePassword, model::resetCodeAgain, model.signIn::leaveReset,
+        )
+        return
+    }
     SignInScreen(
         state = state,
         language = language,
         onEmail = model.signIn::email,
         onPassword = model.signIn::password,
         onSubmit = model::submit,
-        onReset = model::resetPassword,
+        onReset = model::forgot,
         onJoin = model::startJoining,
         onLookAround = model::enter,
         onLanguage = onLanguage,
@@ -416,6 +425,8 @@ private fun Inside(model: MainViewModel, onAlerts: () -> Unit, onLanguage: () ->
                     blocked = safety.blocked,
                     unblockFailed = safety.unblockFailed,
                     onUnblock = model::unblock,
+                    left = safety.left,
+                    onReportLeft = model::startSafety,
                     alerts = if (model.withMembers) alerts else null,
                     alertsAllowed = allowed,
                     onAlerts = onAlerts,

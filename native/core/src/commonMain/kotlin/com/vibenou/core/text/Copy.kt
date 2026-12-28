@@ -151,10 +151,9 @@ private object KreyolCopy : Copy, JoinCopy by KreyolJoin, TalkCopy by KreyolTalk
         SignInNotice.NeedPassword -> "Mete modpas ou."
         SignInNotice.WrongCredentials -> "Imèl la oswa modpas la pa bon."
         SignInNotice.TooManyTries -> "Twòp esè. Tann kèk minit, epi eseye ankò."
-        SignInNotice.Disabled -> "Kont sa a fèmen."
         SignInNotice.Offline -> "Pa gen koneksyon. Tcheke entènèt ou."
         SignInNotice.Unknown -> "Sa pa mache. Eseye ankò."
-        SignInNotice.ResetSent -> "Si kont lan egziste, w ap jwenn yon imèl."
+        SignInNotice.PasswordChanged -> "Modpas ou chanje. Antre ak nouvo a."
         SignInNotice.Erased -> erased
     }
     override fun age(name: String, age: Int) = "$name, $age an"
@@ -248,10 +247,9 @@ private object FrenchCopy : Copy, JoinCopy by FrenchJoin, TalkCopy by FrenchTalk
         SignInNotice.NeedPassword -> "Entrez votre mot de passe."
         SignInNotice.WrongCredentials -> "E-mail ou mot de passe incorrect."
         SignInNotice.TooManyTries -> "Trop d’essais. Attendez quelques minutes."
-        SignInNotice.Disabled -> "Ce compte est fermé."
         SignInNotice.Offline -> "Pas de connexion. Vérifiez votre internet."
         SignInNotice.Unknown -> "Ça n’a pas marché. Réessayez."
-        SignInNotice.ResetSent -> "Si le compte existe, vous recevrez un e-mail."
+        SignInNotice.PasswordChanged -> "Mot de passe changé. Connectez-vous avec le nouveau."
         SignInNotice.Erased -> erased
     }
     override fun age(name: String, age: Int) = "$name, $age ans"
@@ -345,10 +343,9 @@ private object EnglishCopy : Copy, JoinCopy by EnglishJoin, TalkCopy by EnglishT
         SignInNotice.NeedPassword -> "Enter your password."
         SignInNotice.WrongCredentials -> "That email or password isn’t right."
         SignInNotice.TooManyTries -> "Too many tries. Wait a few minutes."
-        SignInNotice.Disabled -> "This account is closed."
         SignInNotice.Offline -> "No connection. Check your internet."
         SignInNotice.Unknown -> "That didn’t work. Try again."
-        SignInNotice.ResetSent -> "If the account exists, an email is on its way."
+        SignInNotice.PasswordChanged -> "Password changed. Sign in with the new one."
         SignInNotice.Erased -> erased
     }
     override fun age(name: String, age: Int) = "$name, $age"

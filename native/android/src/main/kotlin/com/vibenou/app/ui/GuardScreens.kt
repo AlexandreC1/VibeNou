@@ -38,6 +38,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.vibenou.core.auth.ProofNotice
+import com.vibenou.core.auth.ResetNotice
+import com.vibenou.core.auth.ResetState
 import com.vibenou.core.auth.SignInState
 import com.vibenou.core.auth.StepPage
 import com.vibenou.core.auth.StepState
@@ -49,7 +51,7 @@ private fun Task(
     place: String,
     title: String,
     page: Any,
-    notice: ProofNotice?,
+    notice: String?,
     action: String,
     enabled: Boolean,
     onAction: () -> Unit,
@@ -79,7 +81,7 @@ private fun Task(
         }
         Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
             if (notice != null) {
-                Trouble(copy.proof(notice), Modifier.padding(bottom = 12.dp).semantics { liveRegion = LiveRegionMode.Polite })
+                Trouble(notice, Modifier.padding(bottom = 12.dp).semantics { liveRegion = LiveRegionMode.Polite })
             }
             MainAction(action, Modifier.fillMaxWidth(), enabled = enabled) {
                 focus.clearFocus()
@@ -145,13 +147,49 @@ private val ProofNotice?.aboutCode get() = this is ProofNotice.WrongCode
 fun CodeScreen(state: SignInState, onCode: (String) -> Unit, onGo: () -> Unit, onBack: () -> Unit) {
     val copy = LocalCopy.current
     Task(
-        state.halfway?.email.orEmpty(), copy.codeTitle, "code", state.codeNotice,
+        state.halfway?.email.orEmpty(), copy.codeTitle, "code", state.codeNotice?.let(copy::proof),
         if (state.busy) copy.entering else copy.enter, !state.busy && state.code.isNotBlank(), onGo, onBack,
     ) {
         Paragraph(copy.codeNote)
         Spacer(Modifier.height(22.dp))
         CodeField(state.code, state.codeNotice.aboutCode, onCode, onGo)
     }
+}
+
+@Composable
+fun ResetScreen(
+    state: ResetState,
+    busyText: String,
+    onCode: (String) -> Unit,
+    onPassword: (String) -> Unit,
+    onGo: () -> Unit,
+    onAgain: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val copy = LocalCopy.current
+    val sent = state.notice == ResetNotice.SentAgain
+    Task(
+        state.email, copy.resetTitle, "reset", state.notice?.takeIf { !sent }?.let(copy::reset),
+        if (state.busy) busyText else copy.changePassword, !state.busy, onGo, onBack,
+    ) {
+        Paragraph(copy.resetNote(state.email))
+        Spacer(Modifier.height(22.dp))
+        MailCode(state.code, state.notice == ResetNotice.NeedCode || state.notice == ResetNotice.WrongCode, ImeAction.Next, onCode)
+        if (sent) Words(copy.reset(ResetNotice.SentAgain), Type.body(16, strong = true), modifier = Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite })
+        LinkAction(copy.sendAgain, enabled = !state.busy, onClick = onAgain)
+        Spacer(Modifier.height(10.dp))
+        PasswordField(state.password, copy.newPassword, state.notice == ResetNotice.NeedPassword, onPassword, onGo)
+    }
+}
+
+@Composable
+fun MailCode(value: String, wrong: Boolean, then: ImeAction, onCode: (String) -> Unit, onGo: () -> Unit = {}) {
+    val copy = LocalCopy.current
+    Field(
+        value, copy.mailCode, onCode, wrong = wrong, note = copy.mailCodeNote,
+        keyboard = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = then, autoCorrect = false),
+        actions = if (then == ImeAction.Go) KeyboardActions(onGo = { onGo() }) else KeyboardActions.Default,
+    )
 }
 
 @Composable
@@ -187,7 +225,7 @@ fun StepScreen(
         StepPage.Codes -> true
     }
     Task(
-        copy.security, title, page, state.notice, action, ready && !state.busy, onNext,
+        copy.security, title, page, state.notice?.let(copy::proof), action, ready && !state.busy, onNext,
         if (page == StepPage.Codes) null else onBack,
     ) {
         when (page) {
@@ -253,7 +291,7 @@ fun LeaveScreen(
     val code = remember { FocusRequester() }
     val ready = state.password.isNotEmpty() && (!state.withCode || state.code.isNotBlank())
     Task(
-        email, copy.deleteTitle, "leave", state.notice, if (state.busy) copy.deleting else copy.deleteAccount,
+        email, copy.deleteTitle, "leave", state.notice?.let(copy::proof), if (state.busy) copy.deleting else copy.deleteAccount,
         ready && !state.busy, onErase, onBack,
     ) {
         Words(copy.deleteForever, Type.body(17), Tone.Quiet, Modifier.padding(top = 8.dp))

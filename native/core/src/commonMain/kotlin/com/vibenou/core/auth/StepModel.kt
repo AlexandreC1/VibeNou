@@ -52,14 +52,10 @@ class StepModel(private val auth: AuthGateway, private val second: () -> SecondS
     }
 
     private suspend fun begin(password: String) {
-        val email = vault.read()?.email ?: return
+        val session = vault.read() ?: return
         if (password.isEmpty()) return tell(ProofNotice.WrongPassword)
-        val fresh = when (val result = auth.signIn(email, password)) {
-            is AuthResult.Success -> result.session
-            is AuthResult.Failure -> return tell(result.problem.toProof())
-        }
-        vault.write(fresh)
-        when (val kept = second().start(fresh)) {
+        auth.prove(session, password, null)?.let { return tell(it) }
+        when (val kept = second().start(session)) {
             is Kept.Yes -> mutable.update { it.copy(page = StepPage.Key, key = kept.value, password = "", code = "") }
             is Kept.No -> tell(kept.problem())
         }
@@ -71,8 +67,8 @@ class StepModel(private val auth: AuthGateway, private val second: () -> SecondS
             is Kept.Yes -> {
                 val problem = kept.value.problem()
                 if (problem != null) return tell(problem)
+                vault.write(session.copy(step = Step.On))
                 mutable.update { it.copy(page = StepPage.Codes, codes = kept.value.codes, on = true, key = null, code = "") }
-                renew(session)
             }
             is Kept.No -> tell(kept.problem())
         }
@@ -84,15 +80,11 @@ class StepModel(private val auth: AuthGateway, private val second: () -> SecondS
             is Kept.Yes -> {
                 val problem = kept.value.problem()
                 if (problem != null) return tell(problem)
-                renew(session)
+                vault.write(session.copy(step = Step.Off))
                 mutable.value = StepState()
             }
             is Kept.No -> tell(kept.problem())
         }
-    }
-
-    private suspend fun renew(session: Session) {
-        (auth.renew(session) as? AuthResult.Success)?.let { vault.write(it.session) }
     }
 
     private fun tell(notice: ProofNotice) = mutable.update { it.copy(notice = notice) }

@@ -3,11 +3,10 @@ package com.vibenou.core
 import com.vibenou.core.auth.AuthGateway
 import com.vibenou.core.auth.AuthProblem
 import com.vibenou.core.auth.AuthResult
+import com.vibenou.core.auth.ProofNotice
 import com.vibenou.core.auth.Session
 import com.vibenou.core.auth.SessionVault
-import com.vibenou.core.firebase.Firestore
 import com.vibenou.core.me.DraftKeeper
-import com.vibenou.core.me.FirestoreProfileStore
 import com.vibenou.core.me.Gender
 import com.vibenou.core.me.JoinModel
 import com.vibenou.core.me.JoinNotice
@@ -20,19 +19,12 @@ import com.vibenou.core.me.Seeking
 import com.vibenou.core.people.Interest
 import com.vibenou.core.people.PhotoChoice
 import com.vibenou.core.people.PromptId
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.mock.MockEngine
-import io.ktor.client.engine.mock.respond
-import io.ktor.client.engine.mock.toByteArray
-import io.ktor.http.HttpMethod
-import io.ktor.http.HttpStatusCode
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
 
 private class Vault(var kept: Session? = null) : SessionVault {
     override fun read() = kept
@@ -51,19 +43,22 @@ private class Drafts(var kept: MyProfile? = null) : DraftKeeper {
     }
 }
 
-private class Door(var taken: Boolean = false, var isConfirmed: Boolean = false) : AuthGateway {
-    val session = Session("u1", "a@b.ht", "id", "re")
+private class Door(var taken: Boolean = false) : AuthGateway {
+    val session = Session("u1", "a@b.ht", "word")
     var mails = 0
     override suspend fun signIn(email: String, password: String) = AuthResult.Success(session)
-    override suspend fun sendPasswordReset(email: String): AuthProblem? = null
     override suspend fun signUp(email: String, password: String) =
         if (taken) AuthResult.Failure(AuthProblem.EmailTaken) else AuthResult.Success(session)
+    override suspend fun signOut(session: Session) = Unit
+    override suspend fun forgot(email: String, language: String): AuthProblem? = null
+    override suspend fun reset(email: String, code: String, password: String): AuthProblem? = null
     override suspend fun sendConfirmation(session: Session, language: String): AuthProblem? {
         mails++
         return null
     }
-    override suspend fun confirmed(session: Session) = isConfirmed
-    override suspend fun renew(session: Session) = AuthResult.Success(session.copy(idToken = "fresh"))
+    override suspend fun confirm(session: Session, code: String) = if (code == "123456") null else AuthProblem.WrongCode
+    override suspend fun confirmed(session: Session) = false
+    override suspend fun prove(session: Session, password: String, code: String?): ProofNotice? = null
 }
 
 private class Shelf(var online: Boolean = true) : ProfileStore {
@@ -87,7 +82,7 @@ class JoinTest {
     private val vault = Vault()
     private val drafts = Drafts()
 
-    private fun model(confirms: Boolean = true) = JoinModel(door, shelf, vault, drafts, confirms) { "ht" }.apply { start() }
+    private fun model(confirms: Boolean = true) = JoinModel(door, shelf, vault, drafts, confirms, { "ht" }) { "2026-12-28" }.apply { start() }
 
     private suspend fun JoinModel.account() {
         email("a@b.ht")
@@ -97,7 +92,7 @@ class JoinTest {
 
     private suspend fun JoinModel.about() {
         name(" Nadège ")
-        age("29")
+        birth("12 / 03 / 1997")
         from("Jakmèl")
         livesIn("Miyami")
         next()
@@ -127,11 +122,16 @@ class JoinTest {
         assertEquals("Nadège", shelf.saved?.name)
         assertEquals(PhotoChoice.Hidden, shelf.saved?.photoChoice)
         assertEquals(true, shelf.wasNew)
+        assertEquals("1997-03-12", shelf.saved?.born)
+        assertEquals(29, join.state.value.age)
         assertEquals(JoinStep.Confirm, join.state.value.step)
         assertEquals(1, door.mails)
         join.next()
-        assertEquals(JoinNotice.NotConfirmed, join.state.value.notice)
-        door.isConfirmed = true
+        assertEquals(JoinNotice.NeedCode, join.state.value.notice)
+        join.code("654321")
+        join.next()
+        assertEquals(JoinNotice.WrongCode, join.state.value.notice)
+        join.code("123 456 7")
         join.next()
         assertTrue(join.state.value.done)
     }
@@ -149,11 +149,16 @@ class JoinTest {
         join.next()
         assertEquals(JoinNotice.NeedName, join.state.value.notice)
         join.name("Nadège")
-        join.age("17")
         join.livesIn("Miyami")
+        listOf("1203", "31021990", "12131990", "29021999", "01011899", "01013000").forEach {
+            join.birth(it)
+            join.next()
+            assertEquals(JoinNotice.NeedBirth, join.state.value.notice, it)
+        }
+        join.birth("29122008")
         join.next()
         assertEquals(JoinNotice.TooYoung, join.state.value.notice)
-        join.age("18")
+        join.birth("28122008")
         join.next()
         assertEquals(JoinStep.Seeking, join.state.value.step)
         join.next()
@@ -181,10 +186,10 @@ class JoinTest {
         assertEquals(JoinNotice.Offline, join.state.value.notice)
         assertEquals("Jakmèl", join.state.value.draft.from)
         assertEquals("Jakmèl", drafts.kept?.from)
-        val later = JoinModel(door, shelf, vault, drafts, false) { "ht" }
+        val later = JoinModel(door, shelf, vault, drafts, false, { "ht" }) { "2026-12-28" }
         later.start(vault.kept)
         assertEquals(JoinStep.About, later.state.value.step)
-        assertEquals("29", later.state.value.ageText)
+        assertEquals("12031997", later.state.value.birthText)
         shelf.online = true
         join.next()
         assertTrue(join.state.value.done)
@@ -205,7 +210,7 @@ class JoinTest {
 
     @Test
     fun editsOnePartAndKeepsTheRest() = runTest {
-        val known = MyProfile("Nadège", 29, "Jakmèl", "Miyami", Gender.Woman, Seeking.Men, setOf(Interest.Sea))
+        val known = MyProfile("Nadège", "1997-03-12", "Jakmèl", "Miyami", Gender.Woman, Seeking.Men, setOf(Interest.Sea))
         vault.kept = door.session
         val join = model()
         join.edit(JoinStep.Interests, door.session, known, null)
@@ -215,25 +220,5 @@ class JoinTest {
         assertEquals(setOf(Interest.Sea, Interest.Konpa), shelf.saved?.interests)
         assertEquals("Jakmèl", shelf.saved?.from)
         assertEquals(false, shelf.wasNew)
-    }
-
-    @Test
-    fun keepsPrivateAnswersOutOfTheProfileOthersRead() = runTest {
-        var sent = ""
-        val http = HttpClient(
-            MockEngine { request ->
-                sent = request.body.toByteArray().decodeToString()
-                assertEquals("Bearer fresh", request.headers["Authorization"])
-                respond("{}", if (request.method == HttpMethod.Get) HttpStatusCode.NotFound else HttpStatusCode.OK)
-            },
-        )
-        vault.kept = door.session
-        val store = FirestoreProfileStore(Firestore(http, door, vault, "p")) { "ht" }
-        val profile = MyProfile("Nadège", 29, "Jakmèl", "Miyami", Gender.Woman, Seeking.Men, setOf(Interest.Sea))
-        assertIs<Kept.Yes<Unit>>(store.save("u1", "a@b.ht", profile, null, isNew = true))
-        val public = sent.substringAfter("documents/profiles/u1")
-        assertTrue("Jakmèl" in public)
-        listOf("a@b.ht", "gender", "preferredGender", "female").forEach { assertFalse(it in public) }
-        assertTrue("a@b.ht" in sent)
     }
 }

@@ -21,7 +21,7 @@ enum class Seeking(val stored: String?) { Women("female"), Men("male"), Everyone
 @Serializable
 data class MyProfile(
     val name: String = "",
-    val age: Int? = null,
+    val born: String? = null,
     val from: String = "",
     val livesIn: String = "",
     val gender: Gender? = null,
@@ -31,6 +31,35 @@ data class MyProfile(
     val photoChoice: PhotoChoice = PhotoChoice.Hidden,
     val hasPhoto: Boolean = false,
 )
+
+fun ageOn(born: String, today: String): Int? {
+    val (year, month, day) = parts(born) ?: return null
+    val (thisYear, thisMonth, thisDay) = parts(today) ?: return null
+    return thisYear - year - if (thisMonth * 100 + thisDay < month * 100 + day) 1 else 0
+}
+
+fun dateFrom(digits: String): String? {
+    if (digits.length != 8) return null
+    val day = digits.substring(0, 2)
+    val month = digits.substring(2, 4)
+    return "${digits.substring(4)}-$month-$day".takeIf { parts(it) != null }
+}
+
+fun digitsOf(born: String): String = born.split('-').reversed().joinToString("")
+
+private fun parts(date: String): Triple<Int, Int, Int>? {
+    val found = date.split('-').mapNotNull(String::toIntOrNull)
+    if (found.size != 3) return null
+    val (year, month, day) = found
+    val leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+    val days = when (month) {
+        2 -> if (leap) 29 else 28
+        4, 6, 9, 11 -> 30
+        in 1..12 -> 31
+        else -> return null
+    }
+    return if (day in 1..days && year >= 1900) Triple(year, month, day) else null
+}
 
 private val json = Json { ignoreUnknownKeys = true }
 

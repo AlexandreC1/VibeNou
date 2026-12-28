@@ -59,6 +59,7 @@ import com.vibenou.core.me.JoinStep
 import com.vibenou.core.me.MeState
 import com.vibenou.core.me.MyProfile
 import com.vibenou.core.me.Seeking
+import com.vibenou.core.me.ageOn
 import com.vibenou.core.people.Person
 import com.vibenou.core.people.PhotoChoice
 import com.vibenou.core.people.Picture
@@ -160,7 +161,7 @@ private fun MyPage(profile: MyProfile, photo: ByteArray?, choice: PhotoChoice, c
         Bars(lightTop = photo != null && !past)
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Cover(picture, copy.myPhoto, height, controls = false) {
-                Signature(profile.name, profile.age ?: 0)
+                Signature(profile.name, profile.born?.let { ageOn(it, haitiToday()) } ?: 0)
                 val place = if (profile.from.isBlank()) profile.livesIn else copy.place(profile.from, profile.livesIn)
                 Words(place, Type.body(18, strong = true))
                 if (photo != null && choice == PhotoChoice.Hidden) {
@@ -211,6 +212,8 @@ fun MeScreen(
     blocked: List<Blocked> = emptyList(),
     unblockFailed: Boolean = false,
     onUnblock: (String) -> Unit = {},
+    left: List<Blocked> = emptyList(),
+    onReportLeft: (Blocked) -> Unit = {},
     alerts: AlertChoice? = null,
     alertsAllowed: Boolean = true,
     onAlerts: () -> Unit = {},
@@ -258,6 +261,17 @@ fun MeScreen(
                 }
             }
             if (unblockFailed) Trouble(copy.unblockFailed, Modifier.padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
+        }
+        if (left.isNotEmpty()) {
+            Section(copy.leftPeople)
+            Words(copy.leftNote, Type.body(15), Tone.Quiet, Modifier.padding(top = 2.dp))
+            left.forEach { one ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Words(one.name, Type.body(17), modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(12.dp))
+                    LinkAction(copy.reportLeft) { onReportLeft(one) }
+                }
+            }
         }
         if (alerts != null) {
             Section(copy.alerts)

@@ -130,7 +130,7 @@ fun SignInScreen(
                     )
                     state.notice?.let { notice ->
                         val live = Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }
-                        if (notice == SignInNotice.ResetSent) Words(copy.notice(notice), Type.body(16, strong = true), modifier = live)
+                        if (notice == SignInNotice.PasswordChanged) Words(copy.notice(notice), Type.body(16, strong = true), modifier = live)
                         else Trouble(copy.notice(notice), live)
                     }
                     LinkAction(copy.forgot, enabled = !state.busy, onClick = onReset)

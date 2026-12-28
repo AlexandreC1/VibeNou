@@ -114,6 +114,7 @@ fun JoinScreen(
                 JoinStep.Photo -> Picture(state, model, savedPhoto, photoFailed, onPickPhoto)
                 JoinStep.Confirm -> {
                     Envelope(Modifier.padding(top = 6.dp, bottom = 18.dp).align(Alignment.CenterHorizontally).size(252.dp, 160.dp).clip(RoundedCornerShape(6.dp)), Glyph.Check)
+                    MailCode(state.code, state.notice == JoinNotice.NeedCode || state.notice == JoinNotice.WrongCode, ImeAction.Go, model::code, go)
                     LinkAction(copy.sendAgain, enabled = !state.busy, onClick = onSendAgain)
                     LinkAction(copy.later, enabled = !state.busy, onClick = model::later)
                 }
@@ -207,8 +208,8 @@ private fun About(state: JoinState, model: JoinModel, onGo: () -> Unit) {
     val words = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next)
     Blank(state.draft.name, copy.myNameIs, model::name, note = copy.nameNote, wrong = state.notice == JoinNotice.NeedName, keyboard = words)
     Blank(
-        state.ageText, copy.iHave, model::age, after = copy.years,
-        wrong = state.notice == JoinNotice.NeedAge || state.notice == JoinNotice.TooYoung,
+        state.birthText, copy.iHave, model::birth, after = state.age?.let(copy::years), note = copy.birthNote, shape = copy.birthShape,
+        wrong = state.notice == JoinNotice.NeedBirth || state.notice == JoinNotice.TooYoung,
         keyboard = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
     )
     Blank(state.draft.from, copy.iComeFrom, model::from, keyboard = words)

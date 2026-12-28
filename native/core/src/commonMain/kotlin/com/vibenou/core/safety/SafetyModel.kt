@@ -2,9 +2,10 @@ package com.vibenou.core.safety
 
 import com.vibenou.core.chat.ChatStore
 import com.vibenou.core.chat.Line
+import com.vibenou.core.chat.newId
 import com.vibenou.core.me.Kept
 import com.vibenou.core.people.Person
-import kotlin.random.Random
+import com.vibenou.core.people.Picture
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,9 +25,10 @@ data class SafetyCase(
     val needsHarm: Boolean = false,
     val failed: Boolean = false,
     val offline: Boolean = false,
+    val gone: Boolean = false,
 )
 
-data class SafetyState(val case: SafetyCase? = null, val blocked: List<Blocked> = emptyList(), val unblockFailed: Boolean = false)
+data class SafetyState(val case: SafetyCase? = null, val blocked: List<Blocked> = emptyList(), val left: List<Blocked> = emptyList(), val unblockFailed: Boolean = false)
 
 class SafetyModel(
     private val store: () -> SafetyStore,
@@ -40,6 +42,8 @@ class SafetyModel(
     suspend fun load() {
         val kept = store().blocked()
         if (kept is Kept.Yes) mutable.update { it.copy(blocked = kept.value) }
+        val left = store().left()
+        if (left is Kept.Yes) mutable.update { it.copy(left = left.value) }
     }
 
     fun clear() {
@@ -47,8 +51,13 @@ class SafetyModel(
     }
 
     fun start(person: Person, hasChat: Boolean) {
-        reportId = "r" + Random.nextLong().toULong().toString(36) + Random.nextLong().toULong().toString(36)
+        reportId = newId()
         mutable.update { it.copy(case = SafetyCase(person, hasChat = hasChat)) }
+    }
+
+    fun start(gone: Blocked) {
+        start(Person(gone.id, gone.name, 0, "", "", Picture.None, emptyList(), emptySet(), isSample = false), hasChat = true)
+        change { it.copy(step = SafetyStep.Report, alsoBlock = false, gone = true) }
     }
 
     fun stop() = mutable.update { it.copy(case = null) }
@@ -75,7 +84,9 @@ class SafetyModel(
         }
         change { it.copy(busy = true, failed = false) }
         var lines = emptyList<Line>()
-        if (case.hasChat && case.withChat) {
+        if (case.gone && case.withChat) {
+            lines = listOf(Line("", mine = false, text = "", at = 0))
+        } else if (case.hasChat && case.withChat) {
             when (val kept = chats().lines(case.person.id)) {
                 is Kept.Yes -> lines = kept.value
                 is Kept.No -> {

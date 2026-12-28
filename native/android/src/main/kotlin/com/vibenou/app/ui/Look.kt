@@ -1,5 +1,7 @@
 package com.vibenou.app.ui
 
+import java.time.LocalDate
+import java.time.ZoneId
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -105,3 +107,5 @@ object Type {
         style(size.toFloat(), FontWeight.Normal, line, cap, LocalLook.current.pen)
             .copy(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Proportional, LineHeightStyle.Trim.None))
 }
+
+fun haitiToday(): String = LocalDate.now(ZoneId.of("America/Port-au-Prince")).toString()

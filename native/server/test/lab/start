@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/../.."
+phone=${PHONE_HOST:-10.0.2.2}
+docker rm -f lab-db lab-bucket >/dev/null 2>&1 || true
+docker run -d --name lab-db --network host -e POSTGRES_PASSWORD=owner -e POSTGRES_DB=vibenou postgres:17-alpine -p 5546 >/dev/null
+docker run -d --name lab-bucket --network host -e GARAGE_RPC_SECRET="$(openssl rand -hex 32)" -e GARAGE_ADMIN_TOKEN=lab -v "$PWD/${GARAGE_FILE:-deploy/garage.toml}:/etc/garage.toml" dxflrs/garage:v2.1.0 >/dev/null
+for n in $(seq 40); do docker exec lab-db pg_isready -q -h 127.0.0.1 -p 5546 && break; sleep 1; done
+export OWNER_URL=postgres://postgres:owner@127.0.0.1:5546/vibenou API_PASSWORD=api DESK_PASSWORD=desk
+export DATABASE_URL=postgres://vibenou_api:api@127.0.0.1:5546/vibenou DESK_URL=postgres://vibenou_desk:desk@127.0.0.1:5546/vibenou
+export GARAGE_ADMIN=http://127.0.0.1:3903 GARAGE_TOKEN=lab GARAGE_ROOM=1000000000
+export BUCKET_URL=http://127.0.0.1:3900 BUCKET_PUBLIC_URL="http://$phone:3900" BUCKET_NAME=vibenou-photos BUCKET_REGION=garage
+export BUCKET_KEY="GK$(openssl rand -hex 12)" BUCKET_SECRET="$(openssl rand -hex 32)" SECRET_KEY=lab QUIET=1
+export MAIL_URL=smtp://127.0.0.1:2525 PUSH_URL=http://127.0.0.1:2526
+node src/prepare.js
+logs=${LOGS:-/tmp}
+nohup node test/lab/around.js > "$logs/around.log" 2>&1 &
+nohup node src/start.js > "$logs/api.log" 2>&1 &
+nohup node src/start.js worker > "$logs/worker.log" 2>&1 &
+for n in $(seq 40); do curl -sf http://127.0.0.1:8080/ready && break; sleep 0.5; done

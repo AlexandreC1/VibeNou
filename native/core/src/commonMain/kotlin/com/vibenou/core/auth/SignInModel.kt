@@ -1,12 +1,15 @@
 package com.vibenou.core.auth
 
 import com.vibenou.core.me.Kept
+import com.vibenou.core.me.PASSWORD_MIN
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-enum class SignInNotice { NeedEmail, NeedPassword, WrongCredentials, TooManyTries, Disabled, Offline, Unknown, ResetSent, Erased }
+const val MAIL_CODE = 6
+
+enum class SignInNotice { NeedEmail, NeedPassword, WrongCredentials, TooManyTries, Offline, Unknown, PasswordChanged, Erased }
 
 data class SignInState(
     val email: String = "",
@@ -17,11 +20,23 @@ data class SignInState(
     val halfway: Session? = null,
     val code: String = "",
     val codeNotice: ProofNotice? = null,
+    val reset: ResetState? = null,
+)
+
+enum class ResetNotice { NeedCode, WrongCode, NeedPassword, SentAgain, TooManyTries, Offline, Unknown }
+
+data class ResetState(
+    val email: String,
+    val code: String = "",
+    val password: String = "",
+    val busy: Boolean = false,
+    val notice: ResetNotice? = null,
 )
 
 class SignInModel(
     private val gateway: AuthGateway,
     private val vault: SessionVault,
+    private val language: () -> String,
     private val second: () -> SecondStep? = { null },
 ) {
     private val mutable = MutableStateFlow(vault.read().let { SignInState(session = it).checked() })
@@ -71,14 +86,13 @@ class SignInModel(
             is Kept.No -> kept.problem()
             is Kept.Yes -> kept.value.problem()
         }
-        val renewed = if (problem == null) gateway.renew(session) else null
-        if (renewed is AuthResult.Success && !renewed.session.needsCode) {
-            vault.write(renewed.session)
-            mutable.value = SignInState(session = renewed.session)
+        if (problem == null) {
+            val passed = session.copy(step = Step.On)
+            vault.write(passed)
+            mutable.value = SignInState(session = passed)
             return
         }
-        val notice = problem ?: (renewed as? AuthResult.Failure)?.problem?.toProof() ?: ProofNotice.Failed
-        mutable.update { it.copy(busy = false, codeNotice = notice) }
+        mutable.update { it.copy(busy = false, codeNotice = problem) }
     }
 
     fun erased() {
@@ -86,7 +100,7 @@ class SignInModel(
         mutable.value = SignInState(notice = SignInNotice.Erased)
     }
 
-    suspend fun resetPassword() {
+    suspend fun forgot() {
         val now = mutable.value
         if (now.busy) return
         val email = now.email.trim()
@@ -95,11 +109,46 @@ class SignInModel(
             return
         }
         mutable.update { it.copy(busy = true, notice = null) }
-        val problem = gateway.sendPasswordReset(email)
-        val hidden = problem == null || problem == AuthProblem.WrongCredentials
+        val problem = gateway.forgot(email, language())
         mutable.update {
-            it.copy(busy = false, notice = if (hidden) SignInNotice.ResetSent else problem!!.toNotice())
+            if (problem == null) it.copy(busy = false, reset = ResetState(email)) else it.copy(busy = false, notice = problem.toNotice())
         }
+    }
+
+    fun resetCode(value: String) = reset { it.copy(code = value.filter(Char::isDigit).take(MAIL_CODE), notice = null) }
+
+    fun resetPassword(value: String) = reset { it.copy(password = value, notice = null) }
+
+    fun leaveReset() = mutable.update { it.copy(reset = null) }
+
+    suspend fun sendCodeAgain() {
+        val now = mutable.value.reset?.takeIf { !it.busy } ?: return
+        reset { it.copy(busy = true, notice = null) }
+        val problem = gateway.forgot(now.email, language())
+        reset { it.copy(busy = false, notice = problem?.toReset() ?: ResetNotice.SentAgain) }
+    }
+
+    suspend fun changePassword() {
+        val now = mutable.value.reset?.takeIf { !it.busy } ?: return
+        val missing = when {
+            now.code.length < MAIL_CODE -> ResetNotice.NeedCode
+            now.password.length < PASSWORD_MIN -> ResetNotice.NeedPassword
+            else -> null
+        }
+        if (missing != null) return reset { it.copy(notice = missing) }
+        reset { it.copy(busy = true, notice = null) }
+        val problem = gateway.reset(now.email, now.code, now.password)
+        if (problem == null) mutable.value = SignInState(email = now.email, notice = SignInNotice.PasswordChanged)
+        else reset { it.copy(busy = false, notice = problem.toReset()) }
+    }
+
+    private fun reset(edit: (ResetState) -> ResetState) = mutable.update { it.copy(reset = it.reset?.let(edit)) }
+
+    private fun AuthProblem.toReset(): ResetNotice = when (this) {
+        AuthProblem.WrongCode -> ResetNotice.WrongCode
+        AuthProblem.TooManyTries -> ResetNotice.TooManyTries
+        AuthProblem.Offline -> ResetNotice.Offline
+        else -> ResetNotice.Unknown
     }
 
     fun joined(session: Session) {
@@ -115,8 +164,7 @@ class SignInModel(
     private fun AuthProblem.toNotice(): SignInNotice = when (this) {
         AuthProblem.WrongCredentials -> SignInNotice.WrongCredentials
         AuthProblem.TooManyTries -> SignInNotice.TooManyTries
-        AuthProblem.Disabled -> SignInNotice.Disabled
         AuthProblem.Offline -> SignInNotice.Offline
-        AuthProblem.EmailTaken, AuthProblem.WeakPassword, AuthProblem.Unknown -> SignInNotice.Unknown
+        else -> SignInNotice.Unknown
     }
 }

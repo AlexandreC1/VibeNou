@@ -13,14 +13,16 @@ interface JoinCopy {
     val passwordRule: String
     val name: String
     val nameNote: String
-    val age: String
+    val birthNote: String
+    val birthShape: String
+    val mailCode: String
+    val mailCodeNote: String
     val from: String
     val livesIn: String
     val livesInNote: String
     val iAm: String
     val myNameIs: String
     val iHave: String
-    val years: String
     val iComeFrom: String
     val iLiveIn: String
     val iLike: String
@@ -41,6 +43,7 @@ interface JoinCopy {
     val later: String
     val onPhoneOnly: String
     val answerLabel: String
+    fun years(age: Int): String
     fun step(index: Int, total: Int): String
     fun title(step: JoinStep): String
     fun part(step: JoinStep): String
@@ -58,14 +61,17 @@ internal object KreyolJoin : JoinCopy {
     override val passwordRule = "Omwen 8 lèt oswa chif."
     override val name = "Non ou"
     override val nameNote = "Se non sa a moun ap wè. Ou ka mete yon ti non."
-    override val age = "Laj ou"
+    override val birthNote = "Moun ap wè laj ou sèlman, pa dat la."
+    override val birthShape = "JJMMAAAA"
+    override val mailCode = "Kòd ki nan imèl la"
+    override val mailCodeNote = "6 chif. Li bon pandan 10 minit."
     override val from = "Kote ou soti"
     override val livesIn = "Kote ou rete kounye a"
     override val livesInNote = "Yon vil oswa yon komin sifi. Pa mete adrès ou."
     override val iAm = "Mwen se"
     override val myNameIs = "Mwen rele"
-    override val iHave = "Mwen gen"
-    override val years = "an"
+    override val iHave = "Mwen fèt"
+    override fun years(age: Int) = "$age an"
     override val iComeFrom = "Mwen soti"
     override val iLiveIn = "Mwen rete"
     override val iLike = "Mwen renmen"
@@ -88,8 +94,8 @@ internal object KreyolJoin : JoinCopy {
         JoinStep.Seeking -> "Moun m vle rankontre"
         JoinStep.About, JoinStep.Account, JoinStep.Confirm -> "Non, laj ak kote"
     }
-    override val confirmed = "Mwen konfime l"
-    override val sendAgain = "Voye imèl la ankò"
+    override val confirmed = "Konfime"
+    override val sendAgain = "Voye yon lòt kòd"
     override val later = "M ap fè sa pita"
     override val onPhoneOnly = "Vèsyon tès: kont sa a ak pwofil la rete sou telefòn ou. Anyen pa pati sou entènèt."
     override val answerLabel = "Repons ou"
@@ -110,7 +116,7 @@ internal object KreyolJoin : JoinCopy {
         JoinStep.Interests -> "Chwazi sa ou vle. Se konsa n ap montre moun ki sanble ak ou."
         JoinStep.Words -> "Yon ti fraz ase. Se sa moun ap reponn."
         JoinStep.Photo -> "Se ou ki deside kiyès ki wè l."
-        JoinStep.Confirm -> "Nou voye yon lyen bay $email. Louvri l, epi tounen isit la."
+        JoinStep.Confirm -> "Nou voye yon kòd bay $email."
     }
     override fun gender(gender: Gender) = when (gender) {
         Gender.Woman -> "Yon fi"
@@ -127,11 +133,12 @@ internal object KreyolJoin : JoinCopy {
         JoinNotice.EmailTaken -> "Gen yon kont ki gen imèl sa a deja. Tounen pou w konekte."
         JoinNotice.TooManyTries -> "Twòp esè. Tann kèk minit, epi eseye ankò."
         JoinNotice.NeedName -> "Mete non ou."
-        JoinNotice.NeedAge -> "Mete laj ou an chif."
+        JoinNotice.NeedBirth -> "Mete jou, mwa ak ane ou fèt."
         JoinNotice.TooYoung -> "Fòk ou gen 18 an pou w sèvi ak VibeNou."
         JoinNotice.NeedPlace -> "Mete kote ou rete kounye a."
         JoinNotice.NeedChoice -> "Reponn de kesyon yo."
-        JoinNotice.NotConfirmed -> "Imèl la poko konfime. Louvri lyen an, epi eseye ankò."
+        JoinNotice.NeedCode -> "Mete 6 chif ki nan imèl la."
+        JoinNotice.WrongCode -> "Kòd la pa bon, oswa li fini. Tcheke l, oswa mande yon lòt."
         JoinNotice.SentAgain -> "Nou voye l ankò. Gade nan spam tou."
         JoinNotice.Offline -> "Pa gen koneksyon. Anyen pa pèdi, eseye ankò."
         JoinNotice.Unknown -> "Sa pa mache. Anyen pa pèdi, eseye ankò."
@@ -146,14 +153,17 @@ internal object FrenchJoin : JoinCopy {
     override val passwordRule = "Au moins 8 lettres ou chiffres."
     override val name = "Votre prénom"
     override val nameNote = "C’est le nom que les autres verront. Un surnom convient aussi."
-    override val age = "Votre âge"
+    override val birthNote = "On ne verra que votre âge, pas la date."
+    override val birthShape = "JJMMAAAA"
+    override val mailCode = "Code reçu par e-mail"
+    override val mailCodeNote = "6 chiffres, valables 10 minutes."
     override val from = "D’où vous venez"
     override val livesIn = "Où vous vivez maintenant"
     override val livesInNote = "Une ville ou une commune suffit. Ne mettez pas votre adresse."
     override val iAm = "Je suis"
     override val myNameIs = "Je m’appelle"
-    override val iHave = "J’ai"
-    override val years = "ans"
+    override val iHave = "Je suis né(e) le"
+    override fun years(age: Int) = "$age ans"
     override val iComeFrom = "Je viens de"
     override val iLiveIn = "J’habite à"
     override val iLike = "J’aime"
@@ -176,8 +186,8 @@ internal object FrenchJoin : JoinCopy {
         JoinStep.Seeking -> "Qui je veux rencontrer"
         JoinStep.About, JoinStep.Account, JoinStep.Confirm -> "Nom, âge et lieu"
     }
-    override val confirmed = "C’est confirmé"
-    override val sendAgain = "Renvoyer l’e-mail"
+    override val confirmed = "Confirmer"
+    override val sendAgain = "Envoyer un autre code"
     override val later = "Je le ferai plus tard"
     override val onPhoneOnly = "Version de test : ce compte et ce profil restent sur votre téléphone. Rien n’est envoyé sur internet."
     override val answerLabel = "Votre réponse"
@@ -198,7 +208,7 @@ internal object FrenchJoin : JoinCopy {
         JoinStep.Interests -> "Choisissez ce que vous voulez. C’est ainsi qu’on vous présente des gens qui vous ressemblent."
         JoinStep.Words -> "Une petite phrase suffit. C’est à elle qu’on répondra."
         JoinStep.Photo -> "C’est vous qui décidez qui la voit."
-        JoinStep.Confirm -> "Nous avons envoyé un lien à $email. Ouvrez-le, puis revenez ici."
+        JoinStep.Confirm -> "Nous avons envoyé un code à $email."
     }
     override fun gender(gender: Gender) = when (gender) {
         Gender.Woman -> "Une femme"
@@ -215,11 +225,12 @@ internal object FrenchJoin : JoinCopy {
         JoinNotice.EmailTaken -> "Un compte existe déjà avec cet e-mail. Revenez en arrière pour vous connecter."
         JoinNotice.TooManyTries -> "Trop d’essais. Attendez quelques minutes."
         JoinNotice.NeedName -> "Entrez votre prénom."
-        JoinNotice.NeedAge -> "Entrez votre âge en chiffres."
+        JoinNotice.NeedBirth -> "Entrez le jour, le mois et l’année de votre naissance."
         JoinNotice.TooYoung -> "Il faut avoir 18 ans pour utiliser VibeNou."
         JoinNotice.NeedPlace -> "Dites où vous vivez maintenant."
         JoinNotice.NeedChoice -> "Répondez aux deux questions."
-        JoinNotice.NotConfirmed -> "L’e-mail n’est pas encore confirmé. Ouvrez le lien, puis réessayez."
+        JoinNotice.NeedCode -> "Entrez les 6 chiffres reçus par e-mail."
+        JoinNotice.WrongCode -> "Ce code est faux ou n’est plus valable. Vérifiez-le ou demandez-en un autre."
         JoinNotice.SentAgain -> "C’est renvoyé. Regardez aussi dans les spams."
         JoinNotice.Offline -> "Pas de connexion. Rien n’est perdu, réessayez."
         JoinNotice.Unknown -> "Ça n’a pas marché. Rien n’est perdu, réessayez."
@@ -234,14 +245,17 @@ internal object EnglishJoin : JoinCopy {
     override val passwordRule = "At least 8 letters or numbers."
     override val name = "Your first name"
     override val nameNote = "This is the name people will see. A nickname works too."
-    override val age = "Your age"
+    override val birthNote = "People only see your age, never the date."
+    override val birthShape = "DDMMYYYY"
+    override val mailCode = "Code from the email"
+    override val mailCodeNote = "6 digits. It works for 10 minutes."
     override val from = "Where you’re from"
     override val livesIn = "Where you live now"
     override val livesInNote = "A town or commune is enough. Don’t enter your address."
     override val iAm = "I am"
     override val myNameIs = "My name is"
-    override val iHave = "I’m"
-    override val years = "years old"
+    override val iHave = "I was born on"
+    override fun years(age: Int) = "$age"
     override val iComeFrom = "I’m from"
     override val iLiveIn = "I live in"
     override val iLike = "I like"
@@ -264,8 +278,8 @@ internal object EnglishJoin : JoinCopy {
         JoinStep.Seeking -> "Who I want to meet"
         JoinStep.About, JoinStep.Account, JoinStep.Confirm -> "Name, age and place"
     }
-    override val confirmed = "I’ve confirmed it"
-    override val sendAgain = "Send the email again"
+    override val confirmed = "Confirm"
+    override val sendAgain = "Send another code"
     override val later = "I’ll do it later"
     override val onPhoneOnly = "Test version: this account and profile stay on your phone. Nothing is sent over the internet."
     override val answerLabel = "Your answer"
@@ -286,7 +300,7 @@ internal object EnglishJoin : JoinCopy {
         JoinStep.Interests -> "Pick as many as you want. It’s how we introduce you to people like you."
         JoinStep.Words -> "One short sentence is enough. It’s what people will reply to."
         JoinStep.Photo -> "You decide who sees it."
-        JoinStep.Confirm -> "We sent a link to $email. Open it, then come back here."
+        JoinStep.Confirm -> "We sent a code to $email."
     }
     override fun gender(gender: Gender) = when (gender) {
         Gender.Woman -> "A woman"
@@ -303,11 +317,12 @@ internal object EnglishJoin : JoinCopy {
         JoinNotice.EmailTaken -> "There’s already an account with this email. Go back to sign in."
         JoinNotice.TooManyTries -> "Too many tries. Wait a few minutes."
         JoinNotice.NeedName -> "Enter your first name."
-        JoinNotice.NeedAge -> "Enter your age in numbers."
+        JoinNotice.NeedBirth -> "Enter the day, month and year you were born."
         JoinNotice.TooYoung -> "You need to be 18 to use VibeNou."
         JoinNotice.NeedPlace -> "Enter where you live now."
         JoinNotice.NeedChoice -> "Answer both questions."
-        JoinNotice.NotConfirmed -> "The email isn’t confirmed yet. Open the link, then try again."
+        JoinNotice.NeedCode -> "Enter the 6 digits from the email."
+        JoinNotice.WrongCode -> "That code is wrong or has run out. Check it, or ask for another."
         JoinNotice.SentAgain -> "Sent again. Check your spam folder too."
         JoinNotice.Offline -> "No connection. Nothing is lost, try again."
         JoinNotice.Unknown -> "That didn’t work. Nothing is lost, try again."

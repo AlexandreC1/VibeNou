@@ -2,19 +2,17 @@ import base64
 import hashlib
 import hmac
 import io
-import json
 import re
 import struct
 import subprocess
 import sys
 import time
-import urllib.request
+import uuid
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 MODE, APK, OUT = sys.argv[1], sys.argv[2], Path(sys.argv[3])
 APP = f"com.vibenou.vibenou.{MODE}"
-DATA = "http://127.0.0.1:8080/v1/projects/demo-vibenou/databases/(default)/documents"
 OUT.mkdir(parents=True, exist_ok=True)
 log = open(OUT / "log.txt", "w")
 
@@ -177,14 +175,9 @@ def big_photo():
     time.sleep(3)
 
 
-def ask(url):
-    request = urllib.request.Request(url, headers={"Authorization": "Bearer owner"})
-    return urllib.request.urlopen(request, timeout=20).read()
-
-
 def answers(name):
     tap("Mwen rele")
-    for text in (name, "17", "Okay", "Miyami"):
+    for text in (name, "12032012", "Okay", "Miyami"):
         sh(f"input text {text}")
         time.sleep(0.6)
         if text == "Miyami":
@@ -193,9 +186,9 @@ def answers(name):
         time.sleep(0.8)
     expect("Fòk ou gen 18 an pou w sèvi ak VibeNou.")
     shot("31-too-young")
-    tap("Mwen gen")
-    sh("input keyevent 123 67 67")
-    sh("input text 31")
+    tap("Mwen fèt")
+    sh("input keyevent 123 67 67 67 67 67 67 67 67")
+    sh("input text 12031995")
     time.sleep(0.8)
     shot("32-about")
     tap("Kontinye")
@@ -237,7 +230,7 @@ def eventually(what, check, wanted):
 
 
 def lab():
-    from member import Member, call, confirm_newest
+    from member import Member, mailed, sql
     ralph = Member("Ralph", "male", "female", "Miyami", ["Konpa", "Dance"])
     Member("Eddy", "male", "male", "Miyami", ["Konpa", "Dance"])
     big_photo()
@@ -256,20 +249,21 @@ def lab():
     back_online()
     tap("Anrejistre", wait=3)
     expect("Gade imèl ou")
-    tap("Mwen konfime l", wait=2)
-    expect("Imèl la poko konfime. Louvri lyen an, epi eseye ankò.")
+    type_in("Kòd ki nan imèl la", "000000")
+    tap("Konfime", wait=2)
+    expect("Kòd la pa bon, oswa li fini. Tcheke l, oswa mande yon lòt.")
     tap("M ap fè sa pita", wait=3)
     expect("Konfime imèl ou pou w wè moun.")
     shot("39-unconfirmed")
     tap("Konfime imèl ou", wait=2)
-    confirm_newest("nadia@example.com")
-    tap("Mwen konfime l", wait=4)
+    type_in("Kòd ki nan imèl la", mailed("nadia@example.com"))
+    shot("39-code")
+    tap("Konfime", wait=4)
     expect("Ekri Ralph")
     expect("1 sou 1 jodi a")
     expect("Nou tou de renmen konpa ak danse")
     shot("40-real-person")
-    people = call(f"{DATA}/users")[1]["documents"]
-    nadia = [one["name"].rsplit("/", 1)[1] for one in people if one["fields"]["name"]["stringValue"] == "Nadia"][0]
+    nadia = sql("select id from app.members where email = 'nadia@example.com'")
 
     reach("Reponn sa a")
     tap("Reponn sa a")
@@ -285,18 +279,18 @@ def lab():
     expect("W ap ka ekri ankò lè Ralph reponn.")
     shot("41-first-message")
     same("the other person got it once", ralph.messages(nadia), (200, ["Bonjou Ralph"]))
-    same("he cannot see her hidden photo", ralph.photo(nadia)[0], 403)
-    same("he answers", ralph.say(nadia, "Bonjou Nadia, sak pase", answer=True), 200)
+    same("he cannot see her hidden photo", ralph.photo(nadia)[0], "hidden")
+    same("he answers", ralph.say(nadia, "Bonjou Nadia, sak pase"), 200)
     expect("Bonjou Nadia, sak pase")
     expect("Mesaj ou")
     shot("42-answer")
     tap("Montre l", wait=2)
     expect("Ralph ka wè foto ou.")
     status, size = ralph.photo(nadia)
-    same("now he can", (status, size > 5000), (200, True))
+    same("now he can", (status, size > 5000), ("open", True))
     tap("Kache l", wait=2)
     expect("Ralph pa wè foto ou.")
-    same("and taken back, he cannot", ralph.photo(nadia)[0], 403)
+    same("and taken back, he cannot", ralph.photo(nadia)[0], "hidden")
 
     offline()
     type_in("Mesaj ou", "Map vini demen")
@@ -334,9 +328,7 @@ def lab():
     tap("Voye rapò a", wait=3)
     expect("Mèsi. Rapò a rive.")
     tap("Fèmen")
-    report = call(f"{DATA}/reports")[1]["documents"][0]["fields"]
-    same("the report names the problem", report["category"]["stringValue"], "fake")
-    same("the report carries the chat", len(report["messages"]["arrayValue"]["values"]), 4)
+    same("the report names the problem and carries the chat", sql("select harm, jsonb_array_length(lines) from app.reports"), "fake|4")
 
     same("he blocks her", ralph.block(nadia), 200)
     expect("Moun sa a pa disponib ankò.")
@@ -354,8 +346,8 @@ def lab():
     tap("Bloke", wait=3)
     expect("Ou poko ekri pèsonn.")
     same("he can no longer write", ralph.say(nadia, "Alo"), 403)
-    same("or read the old chat", ralph.messages(nadia)[0], 403)
-    same("or open her profile", ralph.get(f"profiles/{nadia}")[0], 403)
+    same("or read the old chat", ralph.messages(nadia), (200, []))
+    same("or open her profile", ralph.ask(f"/members/{nadia}")[0], 404)
     tap("Pwofil mwen", last=True)
     reach("Moun ou bloke")
     reach("Debloke")
@@ -374,7 +366,7 @@ def lab():
     tap("Kwizin")
     tap("Anrejistre", wait=3)
     reach("konpa, danse, kwizin")
-    check_stored(nadia)
+    check_stored()
     alerts(ralph, nadia)
     spare = second_step(ralph, nadia)
     leave(ralph, nadia, spare)
@@ -398,20 +390,19 @@ def reach(text, **how):
     expect(text, **how)
 
 
-def stored(path):
-    from member import call
-    return call(f"{DATA}/{path}")
-
-
 def knock(ralph, nadia, words):
-    before = len(stored("knocks?pageSize=300")[1].get("documents", []))
+    from member import around
+    before = len(around("knocks"))
     same("he writes while her app is closed", ralph.say(nadia, words), 200)
-    sent = lambda: stored("knocks?pageSize=300")[1].get("documents", [])
-    eventually("the server sends one alert", lambda: len(sent()) - before, 1)
-    letter = max(sent(), key=lambda one: one["createTime"])["fields"]["data"]["mapValue"]["fields"]
-    same("the alert carries no name and no words", {key: one["stringValue"] for key, one in letter.items()}, {"to": nadia, "chat": ralph.id})
+    eventually("the server sends one alert", lambda: len(around("knocks")) - before, 1)
+    same("the alert carries no name and no words", around("knocks")[-1]["data"], {"to": nadia, "chat": ralph.id})
     sh(f"am broadcast -n {APP}/com.vibenou.app.KnockReceiver -a com.vibenou.lab.KNOCK --es to {nadia} --es chat {ralph.id}")
     time.sleep(3)
+
+
+def phones(nadia):
+    from member import sql
+    return sql(f"select count(*) from app.devices where member_id = '{nadia}'")
 
 
 def posted():
@@ -451,8 +442,7 @@ def alerts(ralph, nadia):
     tap("Allow", wait=2)
     if find("Vle konnen lè yo ekri w?"):
         raise RuntimeError("still asks after a yes")
-    phones = lambda: len(stored(f"users/{nadia}/devices")[1].get("documents", []))
-    eventually("her phone is registered", phones, 1)
+    eventually("her phone is registered", lambda: phones(nadia), "1")
 
     lock()
     knock(ralph, nadia, "Ou domi deja")
@@ -510,9 +500,8 @@ def second_step(ralph, nadia):
     parts = [node.get("text") for node in nodes() if re.fullmatch("[A-Z2-7]{4}", node.get("text") or "")]
     secret = "".join(parts)
     same("the whole key is on screen", len(secret), 32)
-    for path in (f"users/{nadia}", f"profiles/{nadia}"):
-        same(f"the key is not in {path.split('/')[0]}", secret in json.dumps(stored(path)[1]), False)
-    same("he cannot read her key", ralph.get(f"locks/{nadia}")[0], 403)
+    from member import sql
+    same("the key is kept sealed", secret in sql(f"select encode(secret, 'escape') from app.locks where member_id = '{nadia}'"), False)
     type_in("Kòd la", code_for(secret))
     tap("Limen l", wait=3)
     expect("Sere kòd sekou sa yo")
@@ -525,7 +514,7 @@ def second_step(ralph, nadia):
 
     reach("Dekonekte")
     tap("Dekonekte", wait=3)
-    eventually("signing out stops alerts on this phone", lambda: len(stored(f"users/{nadia}/devices")[1].get("documents", [])), 0)
+    eventually("signing out stops alerts on this phone", lambda: phones(nadia), "0")
     type_in("Imèl", "nadia@example.com")
     type_in("Modpas", "lakay2026")
     sh("input keyevent 66")
@@ -554,11 +543,7 @@ def second_step(ralph, nadia):
 
 
 def leave(ralph, nadia, spare):
-    report = {
-        "reporterId": plain(ralph.id), "reportedUserId": plain(nadia), "category": plain("fake"),
-        "reason": plain("Fo pwofil"), "status": plain("pending"), "reviewed": {"booleanValue": False},
-    }
-    same("he reports her", ralph.commit(ralph.write("reports/about-nadia", report, ["timestamp"])), 200)
+    from member import sql
     tap("Pwofil mwen", last=True)
     reach("Efase kont mwen")
     tap("Efase kont mwen")
@@ -576,22 +561,17 @@ def leave(ralph, nadia, spare):
     tap("Efase kont mwen", wait=5)
     expect("Kont ou efase.")
     shot("67-deleted")
-    room = ralph.room(nadia)
-    gone = (f"profiles/{nadia}", f"profiles/{nadia}/photo/current", f"users/{nadia}", f"locks/{nadia}", room)
-    same("nothing of hers is left", [stored(path)[0] for path in gone], [404] * 5)
-    same("no message is left", stored(f"{room}/messages")[1].get("documents", []), [])
-    same("he can no longer open her profile", ralph.get(f"profiles/{nadia}")[0] in (403, 404), True)
-    kept = stored("reports/about-nadia")[1]["fields"]
-    same("the report about her stays", (kept["reportedName"]["stringValue"], kept["reportedEmail"]["stringValue"]), ("Nadia", "nadia@example.com"))
+    gone = [sql(f"select count(*) from app.{table} where member_id = '{nadia}'") for table in ("profiles", "sessions", "locks", "devices")]
+    same("nothing of hers is left", gone, ["0"] * 4)
+    same("he no longer sees the chat", ralph.messages(nadia), (200, []))
+    same("he can no longer open her profile", ralph.ask(f"/members/{nadia}")[0], 404)
+    same("he can still report her", ralph.ask(f"/reports/{uuid.uuid4()}", {"about": nadia, "harm": "fake", "words": "Fo pwofil", "withChat": True}, "PUT")[0], 200)
+    same("with her name, her email and the chat", sql("select about_name, about_email, jsonb_array_length(lines) > 0 from app.reports order by at desc limit 1"), "Nadia|nadia@example.com|t")
     type_in("Imèl", "nadia@example.com")
     type_in("Modpas", "lakay2026")
     sh("input keyevent 66")
     expect("Imèl la oswa modpas la pa bon.")
     launch()
-
-
-def plain(value):
-    return {"stringValue": value}
 
 
 def offline():
@@ -604,14 +584,13 @@ def back_online():
     online()
 
 
-def check_stored(user):
+def check_stored():
     from PIL import Image
-    fields = json.loads(ask(f"{DATA}/profiles/{user}"))["fields"]
-    wanted = {"name", "age", "from", "livesIn", "interests", "moments", "photoHidden", "hasPhoto", "updatedAt"}
-    same("others can read only the profile", set(fields), wanted)
-    picture = json.loads(ask(f"{DATA}/profiles/{user}/photo/current"))["fields"]
-    for name in ("image", "small"):
-        raw = base64.b64decode(picture[name]["bytesValue"])
+    from member import call, fetch
+    session = call("/auth/sign-in", {"email": "nadia@example.com", "password": "lakay2026"})[1]
+    photo = call("/me", token=session["token"])[1]["photo"]
+    for name in ("card", "small"):
+        raw = fetch(photo[name])
         image = Image.open(io.BytesIO(raw))
         assert not image.getexif(), "photo still carries camera details"
         assert image.height >= image.width, "photo lies on its side"
