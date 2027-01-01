@@ -225,9 +225,6 @@ void main() {
 
     test('should detect year-based passwords', () {
       // Years are common passwords
-      final result1 = PasswordValidator.validatePassword('Password2024!');
-      final result2 = PasswordValidator.validatePassword('Password2023!');
-
       // These might not be rejected by common password check
       // but should have lower strength scores
       final strength1 = PasswordValidator.getPasswordStrength('Password2024!');

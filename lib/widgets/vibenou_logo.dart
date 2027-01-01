@@ -307,7 +307,7 @@ class _MeetNLogoPainter extends CustomPainter {
     heartPath.close();
 
     // Gradient for the heart (sexy pink to purple)
-    final heartGradient = LinearGradient(
+    const heartGradient = LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
       colors: [
@@ -316,7 +316,7 @@ class _MeetNLogoPainter extends CustomPainter {
         royalPurple,
         lightPurple,
       ],
-      stops: const [0.0, 0.3, 0.7, 1.0],
+      stops: [0.0, 0.3, 0.7, 1.0],
     );
 
     final heartPaint = Paint()

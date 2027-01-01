@@ -7,24 +7,41 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      FIREBASE_API_KEY_ANDROID: ${{ secrets.FIREBASE_API_KEY_ANDROID }}
 
     steps:
+    - name: Check the required secrets
+      id: secrets
+      run: |
+        if [ -z "$GOOGLE_SERVICES_JSON" ] || [ -z "$FIREBASE_API_KEY_ANDROID" ]; then
+          echo "::notice::GOOGLE_SERVICES_JSON or FIREBASE_API_KEY_ANDROID is not set, so no app was built"
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+        else
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+        fi
+
     - name: Checkout code
+      if: steps.secrets.outputs.ready == 'true'
       uses: actions/checkout@v4
 
     - name: Set up Java
+      if: steps.secrets.outputs.ready == 'true'
       uses: actions/setup-java@v4
       with:
         distribution: 'zulu'
         java-version: '17'
 
     - name: Set up Flutter
+      if: steps.secrets.outputs.ready == 'true'
       uses: subosito/flutter-action@v2
       with:
-        flutter-version: '3.24.0'
+        flutter-version: '3.35.4'
         channel: 'stable'
 
     - name: Create .env file from secrets
+      if: steps.secrets.outputs.ready == 'true'
       run: |
         cat << EOF > .env
         # Firebase Configuration - Android
@@ -55,6 +72,7 @@ jobs:
         EOF
 
     - name: Verify .env file created
+      if: steps.secrets.outputs.ready == 'true'
       run: |
         if [ ! -f .env ]; then
           echo "Error: .env file not created"
@@ -62,24 +80,33 @@ jobs:
         fi
         echo ".env file created successfully"
 
+    - name: Write google-services.json from the secret
+      if: steps.secrets.outputs.ready == 'true'
+      run: printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+
     - name: Get dependencies
+      if: steps.secrets.outputs.ready == 'true'
       run: flutter pub get
 
     - name: Run analyzer
+      if: steps.secrets.outputs.ready == 'true'
       run: flutter analyze
 
     - name: Run tests
+      if: steps.secrets.outputs.ready == 'true'
       run: flutter test
 
     - name: Build APK
+      if: steps.secrets.outputs.ready == 'true'
       run: flutter build apk --release
 
     - name: Upload APK artifact
+      if: steps.secrets.outputs.ready == 'true'
       uses: actions/upload-artifact@v4
       with:
         name: app-release
         path: build/app/outputs/flutter-apk/app-release.apk
 
     - name: Clean up .env file
-      if: always()
+      if: always() && steps.secrets.outputs.ready == 'true'
       run: rm -f .env

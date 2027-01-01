@@ -94,6 +94,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   // ========== DATA LOADING METHODS ==========
 
+  Future<void> _logout() async {
+    final authService = Provider.of<AuthService>(context, listen: false);
+    await authService.signOut();
+    if (mounted) {
+      Navigator.of(context).pushReplacementNamed('/login');
+    }
+  }
+
   /// Loads the current user's profile data from Firestore
   ///
   /// This method:

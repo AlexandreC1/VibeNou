@@ -1,15 +1,8 @@
-import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vibenou/services/image_upload_service.dart';
 
 void main() {
   group('ImageUploadService - File Validation', () {
-    late ImageUploadService service;
-
-    setUp(() {
-      service = ImageUploadService();
-    });
-
     group('File Size Validation', () {
       test('should accept file under 5MB', () async {
         // Note: This test would need mock files in a real implementation
@@ -106,7 +99,7 @@ void main() {
       const userId = 'user123';
       final expectedPattern = RegExp(r'^profile_[a-zA-Z0-9_]+\.jpg$');
 
-      final fileName = 'profile_$userId.jpg';
+      const fileName = 'profile_$userId.jpg';
       expect(expectedPattern.hasMatch(fileName), true);
     });
 

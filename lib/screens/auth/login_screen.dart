@@ -149,7 +149,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 border: const OutlineInputBorder(),
               ),
             ),
-          ),
+          ],
         ),
         actions: [
           TextButton(

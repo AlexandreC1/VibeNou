@@ -22,7 +22,6 @@ class SecurityMonitoringService {
   factory SecurityMonitoringService() => _instance;
   SecurityMonitoringService._internal();
 
-  final AppLogger _logger = AppLogger();
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
@@ -72,13 +71,13 @@ class SecurityMonitoringService {
       await _firestore.collection('security_events').add(event);
 
       // Log locally
-      _logger.warning('Security Event [$severity]: $eventType - $description');
+      AppLogger.warning('Security Event [$severity]: $eventType - $description');
 
       // Check if alert needed
       await _checkForAlerts(userId, eventType, severity);
 
     } catch (e, stackTrace) {
-      _logger.error('Failed to log security event', e, stackTrace);
+      AppLogger.error('Failed to log security event', e, stackTrace);
       // Don't rethrow - logging failures shouldn't break the app
     }
   }
@@ -164,7 +163,7 @@ class SecurityMonitoringService {
       }
 
     } catch (e, stackTrace) {
-      _logger.error('Failed to check for alerts', e, stackTrace);
+      AppLogger.error('Failed to check for alerts', e, stackTrace);
     }
   }
 
@@ -191,12 +190,12 @@ class SecurityMonitoringService {
         'actionRequired': true,
       });
 
-      _logger.warning('Security alert created: $title');
+      AppLogger.warning('Security alert created: $title');
 
       // TODO: Send push notification
 
     } catch (e, stackTrace) {
-      _logger.error('Failed to create security alert', e, stackTrace);
+      AppLogger.error('Failed to create security alert', e, stackTrace);
     }
   }
 
@@ -229,7 +228,7 @@ class SecurityMonitoringService {
         };
       }
     } catch (e) {
-      _logger.error('Failed to get device info', e);
+      AppLogger.error('Failed to get device info', e);
     }
 
     return {
@@ -250,7 +249,7 @@ class SecurityMonitoringService {
         return await _detectIOSJailbreak();
       }
     } catch (e) {
-      _logger.error('Failed to detect rooted device', e);
+      AppLogger.error('Failed to detect rooted device', e);
     }
 
     return false;
@@ -273,7 +272,7 @@ class SecurityMonitoringService {
 
     for (final path in rootIndicators) {
       if (await File(path).exists()) {
-        _logger.warning('Root indicator found: $path');
+        AppLogger.warning('Root indicator found: $path');
         await logSecurityEvent(
           eventType: eventTypeRootDetected,
           severity: 'high',
@@ -301,7 +300,7 @@ class SecurityMonitoringService {
 
     for (final path in jailbreakIndicators) {
       if (await File(path).exists()) {
-        _logger.warning('Jailbreak indicator found: $path');
+        AppLogger.warning('Jailbreak indicator found: $path');
         await logSecurityEvent(
           eventType: eventTypeRootDetected,
           severity: 'high',
@@ -417,7 +416,7 @@ class SecurityMonitoringService {
       };
 
     } catch (e, stackTrace) {
-      _logger.error('Failed to get security dashboard', e, stackTrace);
+      AppLogger.error('Failed to get security dashboard', e, stackTrace);
       return {};
     }
   }

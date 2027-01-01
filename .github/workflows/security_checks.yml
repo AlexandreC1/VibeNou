@@ -6,6 +6,7 @@ on:
     branches: [ main, master, develop ]
   pull_request:
     branches: [ main, master, develop ]
+  workflow_dispatch:
 
 jobs:
   security-scan:
@@ -156,8 +157,11 @@ jobs:
     - name: Set up Flutter
       uses: subosito/flutter-action@v2
       with:
-        flutter-version: '3.24.0'
+        flutter-version: '3.35.4'
         channel: 'stable'
+
+    - name: Create an empty .env
+      run: touch .env
 
     - name: Get dependencies
       run: flutter pub get
@@ -184,8 +188,11 @@ jobs:
     - name: Set up Flutter
       uses: subosito/flutter-action@v2
       with:
-        flutter-version: '3.24.0'
+        flutter-version: '3.35.4'
         channel: 'stable'
+
+    - name: Create an empty .env
+      run: touch .env
 
     - name: Get dependencies
       run: flutter pub get

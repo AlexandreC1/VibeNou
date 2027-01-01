@@ -19,13 +19,12 @@ import '../utils/app_logger.dart';
 /// }
 /// ```
 class SecurityTestingHelper {
-  static final AppLogger _logger = AppLogger();
 
   /// Run all security tests
   ///
   /// Returns a map of test names to results (true = passed, false = failed)
   static Future<Map<String, bool>> runAllTests() async {
-    _logger.info('Starting comprehensive security tests...');
+    AppLogger.info('Starting comprehensive security tests...');
 
     final results = <String, bool>{};
 
@@ -51,11 +50,11 @@ class SecurityTestingHelper {
     final passed = results.values.where((v) => v).length;
     final total = results.length;
 
-    _logger.info('Security Tests Complete: $passed/$total passed');
+    AppLogger.info('Security Tests Complete: $passed/$total passed');
 
     for (final entry in results.entries) {
       final status = entry.value ? '✓ PASS' : '✗ FAIL';
-      _logger.info('  $status - ${entry.key}');
+      AppLogger.info('  $status - ${entry.key}');
     }
 
     return results;
@@ -64,7 +63,7 @@ class SecurityTestingHelper {
   /// Test certificate pinning
   static Future<bool> _testCertificatePinning() async {
     try {
-      _logger.info('Testing certificate pinning...');
+      AppLogger.info('Testing certificate pinning...');
 
       final service = CertificatePinningService();
       await service.initialize();
@@ -76,14 +75,14 @@ class SecurityTestingHelper {
       final anySucceeded = results.values.any((v) => v);
 
       if (!anySucceeded) {
-        _logger.error('Certificate pinning test failed: No connections succeeded');
+        AppLogger.error('Certificate pinning test failed: No connections succeeded');
         return false;
       }
 
-      _logger.info('Certificate pinning test passed');
+      AppLogger.info('Certificate pinning test passed');
       return true;
     } catch (e, stackTrace) {
-      _logger.error('Certificate pinning test failed', e, stackTrace);
+      AppLogger.error('Certificate pinning test failed', e, stackTrace);
       return false;
     }
   }
@@ -91,7 +90,7 @@ class SecurityTestingHelper {
   /// Test enhanced encryption with forward secrecy
   static Future<bool> _testEnhancedEncryption() async {
     try {
-      _logger.info('Testing enhanced encryption...');
+      AppLogger.info('Testing enhanced encryption...');
 
       final service = EnhancedEncryptionService();
 
@@ -100,12 +99,12 @@ class SecurityTestingHelper {
       final signingKeys = await service.generateSigningKeyPair('test_user_1');
 
       if (identityKeys['publicKey'] == null || signingKeys['publicKey'] == null) {
-        _logger.error('Failed to generate keys');
+        AppLogger.error('Failed to generate keys');
         return false;
       }
 
       // Test encryption/decryption
-      final testMessage = 'Hello, this is a test message!';
+      const testMessage = 'Hello, this is a test message!';
 
       final encrypted = await service.encryptMessage(
         message: testMessage,
@@ -116,7 +115,7 @@ class SecurityTestingHelper {
       if (encrypted['encryptedMessage'] == null ||
           encrypted['signature'] == null ||
           encrypted['ephemeralPublicKey'] == null) {
-        _logger.error('Encryption failed');
+        AppLogger.error('Encryption failed');
         return false;
       }
 
@@ -131,17 +130,17 @@ class SecurityTestingHelper {
       );
 
       if (decrypted != testMessage) {
-        _logger.error('Decryption failed or message mismatch');
+        AppLogger.error('Decryption failed or message mismatch');
         return false;
       }
 
       // Clean up test keys
       await service.deleteKeys('test_user_1');
 
-      _logger.info('Enhanced encryption test passed');
+      AppLogger.info('Enhanced encryption test passed');
       return true;
     } catch (e, stackTrace) {
-      _logger.error('Enhanced encryption test failed', e, stackTrace);
+      AppLogger.error('Enhanced encryption test failed', e, stackTrace);
       return false;
     }
   }
@@ -149,18 +148,18 @@ class SecurityTestingHelper {
   /// Test key rotation
   static Future<bool> _testKeyRotation() async {
     try {
-      _logger.info('Testing key rotation...');
+      AppLogger.info('Testing key rotation...');
 
       final service = KeyRotationService();
 
       // Get rotation status for test user
-      final status = await service.getRotationStatus('test_user_rotation');
+      await service.getRotationStatus('test_user_rotation');
 
       // Just verify the service can get status without errors
-      _logger.info('Key rotation test passed');
+      AppLogger.info('Key rotation test passed');
       return true;
     } catch (e, stackTrace) {
-      _logger.error('Key rotation test failed', e, stackTrace);
+      AppLogger.error('Key rotation test failed', e, stackTrace);
       return false;
     }
   }
@@ -168,7 +167,7 @@ class SecurityTestingHelper {
   /// Test security monitoring
   static Future<bool> _testSecurityMonitoring() async {
     try {
-      _logger.info('Testing security monitoring...');
+      AppLogger.info('Testing security monitoring...');
 
       final service = SecurityMonitoringService();
 
@@ -192,10 +191,10 @@ class SecurityTestingHelper {
         method: 'test',
       );
 
-      _logger.info('Security monitoring test passed');
+      AppLogger.info('Security monitoring test passed');
       return true;
     } catch (e, stackTrace) {
-      _logger.error('Security monitoring test failed', e, stackTrace);
+      AppLogger.error('Security monitoring test failed', e, stackTrace);
       return false;
     }
   }
@@ -203,17 +202,17 @@ class SecurityTestingHelper {
   /// Test screenshot protection
   static bool _testScreenshotProtection() {
     try {
-      _logger.info('Testing screenshot protection...');
+      AppLogger.info('Testing screenshot protection...');
 
-      final service = ScreenshotProtectionService();
+      ScreenshotProtectionService();
 
       // Just verify the service can be instantiated
       // Full testing requires UI interaction
 
-      _logger.info('Screenshot protection test passed (basic check)');
+      AppLogger.info('Screenshot protection test passed (basic check)');
       return true;
     } catch (e, stackTrace) {
-      _logger.error('Screenshot protection test failed', e, stackTrace);
+      AppLogger.error('Screenshot protection test failed', e, stackTrace);
       return false;
     }
   }
@@ -221,7 +220,7 @@ class SecurityTestingHelper {
   /// Test traffic obfuscation
   static bool _testTrafficObfuscation() {
     try {
-      _logger.info('Testing traffic obfuscation...');
+      AppLogger.info('Testing traffic obfuscation...');
 
       final service = TrafficObfuscationService();
 
@@ -230,7 +229,7 @@ class SecurityTestingHelper {
       final padded = service.padMessage(testMessage);
 
       if (padded['_padding'] == null) {
-        _logger.error('Message padding failed');
+        AppLogger.error('Message padding failed');
         return false;
       }
 
@@ -242,7 +241,7 @@ class SecurityTestingHelper {
       );
 
       if (!service.isFakeMessage(fakeMessage)) {
-        _logger.error('Fake message generation failed');
+        AppLogger.error('Fake message generation failed');
         return false;
       }
 
@@ -250,14 +249,14 @@ class SecurityTestingHelper {
       final deobfuscated = service.deobfuscateIncomingMessage(padded);
 
       if (deobfuscated['content'] != testMessage['content']) {
-        _logger.error('Message deobfuscation failed');
+        AppLogger.error('Message deobfuscation failed');
         return false;
       }
 
-      _logger.info('Traffic obfuscation test passed');
+      AppLogger.info('Traffic obfuscation test passed');
       return true;
     } catch (e, stackTrace) {
-      _logger.error('Traffic obfuscation test failed', e, stackTrace);
+      AppLogger.error('Traffic obfuscation test failed', e, stackTrace);
       return false;
     }
   }
@@ -270,7 +269,7 @@ class SecurityTestingHelper {
       throw Exception('Penetration tests can only be run in debug mode');
     }
 
-    _logger.warning('Running penetration tests (simulated attacks)...');
+    AppLogger.warning('Running penetration tests (simulated attacks)...');
 
     final results = <String, String>{};
 
@@ -324,7 +323,7 @@ class SecurityTestingHelper {
 
   /// Generate security audit report
   static Future<String> generateSecurityReport(String userId) async {
-    _logger.info('Generating security audit report...');
+    AppLogger.info('Generating security audit report...');
 
     final buffer = StringBuffer();
 
@@ -387,7 +386,7 @@ class SecurityTestingHelper {
     buffer.writeln('═══════════════════════════════════════════');
 
     final report = buffer.toString();
-    _logger.info('Security report generated');
+    AppLogger.info('Security report generated');
 
     return report;
   }

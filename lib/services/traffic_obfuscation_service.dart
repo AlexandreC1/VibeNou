@@ -23,7 +23,6 @@ class TrafficObfuscationService {
   factory TrafficObfuscationService() => _instance;
   TrafficObfuscationService._internal();
 
-  final AppLogger _logger = AppLogger();
   final Random _random = Random.secure();
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
@@ -68,11 +67,11 @@ class TrafficObfuscationService {
         '_originalSize': currentSize,
       };
 
-      _logger.debug('Padded message: $currentSize bytes -> ${currentSize + paddingSize} bytes');
+      AppLogger.debug('Padded message: $currentSize bytes -> ${currentSize + paddingSize} bytes');
 
       return paddedMessage;
     } catch (e, stackTrace) {
-      _logger.error('Failed to pad message', e, stackTrace);
+      AppLogger.error('Failed to pad message', e, stackTrace);
       return messageData; // Return original on error
     }
   }
@@ -89,7 +88,7 @@ class TrafficObfuscationService {
 
       return message;
     } catch (e, stackTrace) {
-      _logger.error('Failed to remove padding', e, stackTrace);
+      AppLogger.error('Failed to remove padding', e, stackTrace);
       return paddedMessage;
     }
   }
@@ -123,7 +122,7 @@ class TrafficObfuscationService {
       // Pad to standard size
       return padMessage(fakeMessage);
     } catch (e, stackTrace) {
-      _logger.error('Failed to generate fake message', e, stackTrace);
+      AppLogger.error('Failed to generate fake message', e, stackTrace);
       rethrow;
     }
   }
@@ -150,9 +149,9 @@ class TrafficObfuscationService {
           .collection('messages')
           .add(fakeMessage);
 
-      _logger.debug('Fake message sent for traffic obfuscation');
+      AppLogger.debug('Fake message sent for traffic obfuscation');
     } catch (e, stackTrace) {
-      _logger.error('Failed to send fake message', e, stackTrace);
+      AppLogger.error('Failed to send fake message', e, stackTrace);
       // Don't rethrow - fake messages are optional
     }
   }
@@ -167,7 +166,7 @@ class TrafficObfuscationService {
   /// Call this before sending real messages
   Future<void> addTimingObfuscation() async {
     final delay = _random.nextInt(maxTimingDelay - minTimingDelay) + minTimingDelay;
-    _logger.debug('Adding timing delay: ${delay}ms');
+    AppLogger.debug('Adding timing delay: ${delay}ms');
     await Future.delayed(Duration(milliseconds: delay));
   }
 
@@ -187,7 +186,7 @@ class TrafficObfuscationService {
 
       return randomized;
     } catch (e, stackTrace) {
-      _logger.error('Failed to randomize metadata', e, stackTrace);
+      AppLogger.error('Failed to randomize metadata', e, stackTrace);
       return messageData;
     }
   }
@@ -274,7 +273,7 @@ class TrafficObfuscationService {
     required String receiverId,
     Duration interval = const Duration(minutes: 5),
   }) async {
-    _logger.info('Starting background traffic obfuscation');
+    AppLogger.info('Starting background traffic obfuscation');
 
     // This would typically use a background task scheduler
     // For now, we'll just demonstrate the concept
@@ -289,9 +288,9 @@ class TrafficObfuscationService {
         );
       }
 
-      _logger.info('Background obfuscation started');
+      AppLogger.info('Background obfuscation started');
     } catch (e, stackTrace) {
-      _logger.error('Failed to start background obfuscation', e, stackTrace);
+      AppLogger.error('Failed to start background obfuscation', e, stackTrace);
     }
   }
 
@@ -300,7 +299,7 @@ class TrafficObfuscationService {
     Map<String, dynamic> message,
   ) async {
     try {
-      _logger.debug('Obfuscating outgoing message');
+      AppLogger.debug('Obfuscating outgoing message');
 
       // 1. Add timing delay
       await addTimingObfuscation();
@@ -311,11 +310,11 @@ class TrafficObfuscationService {
       // 3. Pad message
       obfuscated = padMessage(obfuscated);
 
-      _logger.debug('Message obfuscation complete');
+      AppLogger.debug('Message obfuscation complete');
 
       return obfuscated;
     } catch (e, stackTrace) {
-      _logger.error('Failed to obfuscate message', e, stackTrace);
+      AppLogger.error('Failed to obfuscate message', e, stackTrace);
       return message;
     }
   }
@@ -327,7 +326,7 @@ class TrafficObfuscationService {
     try {
       // Check if fake
       if (isFakeMessage(message)) {
-        _logger.debug('Fake message detected, ignoring');
+        AppLogger.debug('Fake message detected, ignoring');
         return {};
       }
 
@@ -339,7 +338,7 @@ class TrafficObfuscationService {
 
       return deobfuscated;
     } catch (e, stackTrace) {
-      _logger.error('Failed to deobfuscate message', e, stackTrace);
+      AppLogger.error('Failed to deobfuscate message', e, stackTrace);
       return message;
     }
   }

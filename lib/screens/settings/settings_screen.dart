@@ -118,6 +118,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _updateLocation() async {
     if (_currentUser == null) return;
 
+    final localizations = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(

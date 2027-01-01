@@ -116,17 +116,17 @@ class _SplashScreenState extends State<SplashScreen>
             opacity: _fadeAnimation,
             child: ScaleTransition(
               scale: _scaleAnimation,
-              child: Column(
+              child: const Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   // New Professional VibeNou Logo
-                  const VibeNouLogo(
+                  VibeNouLogo(
                     size: 160,
                     animate: true,
                     showWordmark: true,
                   ),
-                  const SizedBox(height: 50),
-                  const CircularProgressIndicator(
+                  SizedBox(height: 50),
+                  CircularProgressIndicator(
                     valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                   ),
                 ],

@@ -23,7 +23,6 @@ class ScreenshotProtectionService {
   factory ScreenshotProtectionService() => _instance;
   ScreenshotProtectionService._internal();
 
-  final AppLogger _logger = AppLogger();
   final SecurityMonitoringService _securityMonitoring = SecurityMonitoringService();
 
   ScreenshotCallback? _screenshotCallback;
@@ -36,7 +35,7 @@ class ScreenshotProtectionService {
   /// Initialize screenshot protection
   Future<void> initialize() async {
     try {
-      _logger.info('Initializing screenshot protection');
+      AppLogger.info('Initializing screenshot protection');
 
       // Initialize screenshot detection
       _screenshotCallback = ScreenshotCallback();
@@ -46,9 +45,9 @@ class ScreenshotProtectionService {
       });
 
       _isProtectionEnabled = true;
-      _logger.info('Screenshot protection initialized');
+      AppLogger.info('Screenshot protection initialized');
     } catch (e, stackTrace) {
-      _logger.error('Failed to initialize screenshot protection', e, stackTrace);
+      AppLogger.error('Failed to initialize screenshot protection', e, stackTrace);
     }
   }
 
@@ -63,9 +62,9 @@ class ScreenshotProtectionService {
     try {
       // Call native method to block screenshots
       await _platform.invokeMethod('enableProtection');
-      _logger.debug('Screenshot protection enabled');
+      AppLogger.debug('Screenshot protection enabled');
     } on PlatformException catch (e) {
-      _logger.warning('Failed to enable screenshot protection: ${e.message}');
+      AppLogger.warning('Failed to enable screenshot protection: ${e.message}');
       // Not all platforms support this, so we don't throw
     }
   }
@@ -76,15 +75,15 @@ class ScreenshotProtectionService {
   Future<void> disableProtection() async {
     try {
       await _platform.invokeMethod('disableProtection');
-      _logger.debug('Screenshot protection disabled');
+      AppLogger.debug('Screenshot protection disabled');
     } on PlatformException catch (e) {
-      _logger.warning('Failed to disable screenshot protection: ${e.message}');
+      AppLogger.warning('Failed to disable screenshot protection: ${e.message}');
     }
   }
 
   /// Handle screenshot detection
   void _onScreenshotDetected() {
-    _logger.warning('Screenshot detected on protected screen!');
+    AppLogger.warning('Screenshot detected on protected screen!');
 
     // Log security event
     _securityMonitoring.logSecurityEvent(

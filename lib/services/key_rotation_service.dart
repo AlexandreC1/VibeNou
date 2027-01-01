@@ -24,7 +24,6 @@ class KeyRotationService {
   factory KeyRotationService() => _instance;
   KeyRotationService._internal();
 
-  final AppLogger _logger = AppLogger();
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
   final EnhancedEncryptionService _encryptionService = EnhancedEncryptionService();
 
@@ -47,7 +46,7 @@ class KeyRotationService {
   /// Call this on app startup or periodically
   Future<void> checkAndRotateKeys(String userId) async {
     try {
-      _logger.info('Checking if key rotation is needed for user: $userId');
+      AppLogger.info('Checking if key rotation is needed for user: $userId');
 
       // Check identity key rotation
       final identityNeedsRotation = await _needsRotation(
@@ -74,9 +73,9 @@ class KeyRotationService {
       // Clean up old keys past grace period
       await _cleanupOldKeys(userId);
 
-      _logger.info('Key rotation check completed');
+      AppLogger.info('Key rotation check completed');
     } catch (e, stackTrace) {
-      _logger.error('Failed to check/rotate keys', e, stackTrace);
+      AppLogger.error('Failed to check/rotate keys', e, stackTrace);
       // Don't rethrow - key rotation failures shouldn't break the app
     }
   }
@@ -94,7 +93,7 @@ class KeyRotationService {
 
       if (lastRotationStr == null) {
         // Never rotated, needs rotation
-        _logger.info('No previous rotation found, rotation needed');
+        AppLogger.info('No previous rotation found, rotation needed');
         return true;
       }
 
@@ -104,12 +103,12 @@ class KeyRotationService {
       final needsRotation = daysSinceRotation >= rotationIntervalDays;
 
       if (needsRotation) {
-        _logger.info('Key rotation needed: $daysSinceRotation days since last rotation');
+        AppLogger.info('Key rotation needed: $daysSinceRotation days since last rotation');
       }
 
       return needsRotation;
     } catch (e) {
-      _logger.error('Failed to check rotation status', e);
+      AppLogger.error('Failed to check rotation status', e);
       return false;
     }
   }
@@ -117,7 +116,7 @@ class KeyRotationService {
   /// Rotate identity key (X25519)
   Future<void> _rotateIdentityKey(String userId) async {
     try {
-      _logger.warning('Starting identity key rotation for user: $userId');
+      AppLogger.warning('Starting identity key rotation for user: $userId');
 
       // 1. Get current identity key (to keep as backup)
       final currentPublicKey = await _encryptionService.getIdentityPublicKey(userId);
@@ -129,7 +128,7 @@ class KeyRotationService {
           key: '$_oldIdentityKeyPrefix${userId}_$timestamp',
           value: currentPublicKey,
         );
-        _logger.info('Old identity key backed up');
+        AppLogger.info('Old identity key backed up');
       }
 
       // 2. Generate new identity key pair
@@ -147,12 +146,12 @@ class KeyRotationService {
         value: DateTime.now().toIso8601String(),
       );
 
-      _logger.info('Identity key rotated successfully');
+      AppLogger.info('Identity key rotated successfully');
 
       // 5. Notify user (optional)
       await _notifyUserOfKeyRotation(userId, 'identity');
     } catch (e, stackTrace) {
-      _logger.error('Failed to rotate identity key', e, stackTrace);
+      AppLogger.error('Failed to rotate identity key', e, stackTrace);
       rethrow;
     }
   }
@@ -160,7 +159,7 @@ class KeyRotationService {
   /// Rotate signing key (Ed25519)
   Future<void> _rotateSigningKey(String userId) async {
     try {
-      _logger.warning('Starting signing key rotation for user: $userId');
+      AppLogger.warning('Starting signing key rotation for user: $userId');
 
       // 1. Get current signing key
       final currentPublicKey = await _encryptionService.getSigningPublicKey(userId);
@@ -172,7 +171,7 @@ class KeyRotationService {
           key: '$_oldSigningKeyPrefix${userId}_$timestamp',
           value: currentPublicKey,
         );
-        _logger.info('Old signing key backed up');
+        AppLogger.info('Old signing key backed up');
       }
 
       // 2. Generate new signing key pair
@@ -190,12 +189,12 @@ class KeyRotationService {
         value: DateTime.now().toIso8601String(),
       );
 
-      _logger.info('Signing key rotated successfully');
+      AppLogger.info('Signing key rotated successfully');
 
       // 5. Notify user
       await _notifyUserOfKeyRotation(userId, 'signing');
     } catch (e, stackTrace) {
-      _logger.error('Failed to rotate signing key', e, stackTrace);
+      AppLogger.error('Failed to rotate signing key', e, stackTrace);
       rethrow;
     }
   }
@@ -203,7 +202,7 @@ class KeyRotationService {
   /// Clean up old keys past grace period
   Future<void> _cleanupOldKeys(String userId) async {
     try {
-      _logger.debug('Checking for old keys to clean up');
+      AppLogger.debug('Checking for old keys to clean up');
 
       final allKeys = await _secureStorage.readAll();
       final now = DateTime.now().millisecondsSinceEpoch;
@@ -228,7 +227,7 @@ class KeyRotationService {
               if (ageInDays > oldKeyGracePeriodDays) {
                 await _secureStorage.delete(key: key);
                 deletedCount++;
-                _logger.debug('Deleted old key: $key (age: $ageInDays days)');
+                AppLogger.debug('Deleted old key: $key (age: $ageInDays days)');
               }
             }
           }
@@ -236,10 +235,10 @@ class KeyRotationService {
       }
 
       if (deletedCount > 0) {
-        _logger.info('Cleaned up $deletedCount old keys');
+        AppLogger.info('Cleaned up $deletedCount old keys');
       }
     } catch (e, stackTrace) {
-      _logger.error('Failed to clean up old keys', e, stackTrace);
+      AppLogger.error('Failed to clean up old keys', e, stackTrace);
     }
   }
 
@@ -263,9 +262,9 @@ class KeyRotationService {
         },
       });
 
-      _logger.info('Key rotation notification created');
+      AppLogger.info('Key rotation notification created');
     } catch (e) {
-      _logger.error('Failed to create notification', e);
+      AppLogger.error('Failed to create notification', e);
       // Don't rethrow - notification failure shouldn't break rotation
     }
   }
@@ -278,12 +277,12 @@ class KeyRotationService {
   /// - User requests manual rotation
   Future<void> forceRotateAllKeys(String userId) async {
     try {
-      _logger.warning('FORCING IMMEDIATE KEY ROTATION for user: $userId');
+      AppLogger.warning('FORCING IMMEDIATE KEY ROTATION for user: $userId');
 
       await _rotateIdentityKey(userId);
       await _rotateSigningKey(userId);
 
-      _logger.warning('Emergency key rotation completed');
+      AppLogger.warning('Emergency key rotation completed');
 
       // Create high-priority notification
       await _firestore
@@ -299,7 +298,7 @@ class KeyRotationService {
         'timestamp': FieldValue.serverTimestamp(),
       });
     } catch (e, stackTrace) {
-      _logger.error('Failed to force rotate keys', e, stackTrace);
+      AppLogger.error('Failed to force rotate keys', e, stackTrace);
       rethrow;
     }
   }
@@ -326,30 +325,26 @@ class KeyRotationService {
 
       // Calculate next rotation dates
       final identityNextRotation = identityLastRotation?.add(
-        Duration(days: identityKeyRotationDays),
+        const Duration(days: identityKeyRotationDays),
       );
       final signingNextRotation = signingLastRotation?.add(
-        Duration(days: signingKeyRotationDays),
+        const Duration(days: signingKeyRotationDays),
       );
 
       return {
         'identity': {
           'lastRotation': identityLastRotation?.toIso8601String(),
           'nextRotation': identityNextRotation?.toIso8601String(),
-          'daysUntilRotation': identityNextRotation != null
-              ? identityNextRotation.difference(DateTime.now()).inDays
-              : null,
+          'daysUntilRotation': identityNextRotation?.difference(DateTime.now()).inDays,
         },
         'signing': {
           'lastRotation': signingLastRotation?.toIso8601String(),
           'nextRotation': signingNextRotation?.toIso8601String(),
-          'daysUntilRotation': signingNextRotation != null
-              ? signingNextRotation.difference(DateTime.now()).inDays
-              : null,
+          'daysUntilRotation': signingNextRotation?.difference(DateTime.now()).inDays,
         },
       };
     } catch (e, stackTrace) {
-      _logger.error('Failed to get rotation status', e, stackTrace);
+      AppLogger.error('Failed to get rotation status', e, stackTrace);
       return {};
     }
   }

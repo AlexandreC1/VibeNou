@@ -167,9 +167,9 @@ class SkeletonProfileCard extends StatelessWidget {
             const SkeletonLine(width: 150, height: 20),
             const SizedBox(height: 8),
             // Age and location
-            Row(
+            const Row(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: const [
+              children: [
                 SkeletonLine(width: 40, height: 14),
                 SizedBox(width: 8),
                 SkeletonLine(width: 100, height: 14),
@@ -223,10 +223,10 @@ class SkeletonListItem extends StatelessWidget {
           const SkeletonCircle(size: 60),
           const SizedBox(width: 16),
           // Content
-          Expanded(
+          const Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
+              children: [
                 SkeletonLine(width: 120, height: 16),
                 SizedBox(height: 8),
                 SkeletonLine(width: double.infinity, height: 12),
@@ -363,18 +363,18 @@ class SkeletonProfileViewItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    return const Card(
+      margin: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Padding(
-        padding: const EdgeInsets.all(12.0),
+        padding: EdgeInsets.all(12.0),
         child: Row(
           children: [
-            const SkeletonCircle(size: 56),
-            const SizedBox(width: 12),
+            SkeletonCircle(size: 56),
+            SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
+                children: [
                   SkeletonLine(width: 100, height: 16),
                   SizedBox(height: 6),
                   SkeletonLine(width: 140, height: 12),
@@ -383,7 +383,7 @@ class SkeletonProfileViewItem extends StatelessWidget {
                 ],
               ),
             ),
-            const Skeleton(
+            Skeleton(
               width: 60,
               height: 60,
               borderRadius: BorderRadius.all(Radius.circular(8)),
@@ -401,13 +401,13 @@ class SkeletonSuccessStory extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.all(16),
+    return const Card(
+      margin: EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Images
-          const Skeleton(
+          Skeleton(
             height: 200,
             borderRadius: BorderRadius.only(
               topLeft: Radius.circular(12),
@@ -415,10 +415,10 @@ class SkeletonSuccessStory extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(16.0),
+            padding: EdgeInsets.all(16.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
+              children: [
                 // Names
                 SkeletonLine(width: 180, height: 18),
                 SizedBox(height: 8),

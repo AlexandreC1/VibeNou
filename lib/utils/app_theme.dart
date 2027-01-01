@@ -867,12 +867,12 @@ class AppTheme {
       ),
 
       // AppBar Theme - Dark mode with gender colors
-      appBarTheme: AppBarTheme(
+      appBarTheme: const AppBarTheme(
         backgroundColor: darkSurfaceElevated,
         elevation: 0,
         centerTitle: true,
         iconTheme: IconThemeData(color: darkTextPrimary),
-        titleTextStyle: const TextStyle(
+        titleTextStyle: TextStyle(
           color: darkTextPrimary,
           fontSize: 22,
           fontWeight: FontWeight.w700,
